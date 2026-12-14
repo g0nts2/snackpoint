@@ -1072,7 +1072,7 @@
         throw new Error('인터넷(Wi-Fi) 연결이 끊어져 있습니다. Wi-Fi 연결 후 다시 시도해주세요.');
       }
 
-      const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+      const models = ['gemini-3.8-flash'];
       const parts = [{ text: promptText }];
       if (base64Image) {
         parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Image } });
