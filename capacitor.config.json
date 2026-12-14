@@ -1,0 +1,8 @@
+{
+  "appId": "com.snackpoint.app",
+  "appName": "Snackpoint",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
