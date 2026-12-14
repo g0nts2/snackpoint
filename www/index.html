@@ -47,6 +47,7 @@
       flex-direction: column;
       position: relative;
       padding: 16px 20px 24px;
+      overflow-x: hidden;
     }
 
     .hidden { display: none !important; }
@@ -331,6 +332,7 @@
 
     /* Banners */
     .banner {
+      position: relative;
       border-radius: 14px;
       padding: 12px 14px;
       margin-bottom: 12px;
@@ -343,6 +345,43 @@
     }
     .banner.warning { background: var(--warning-light); border: 1px solid #FDE68A; color: #92400E; }
     .banner.error { background: var(--error-light); border: 1px solid #FECACA; color: var(--error); }
+
+    /* 슬라이드 삭제 가능 배너 */
+    .banner.dismissible {
+      padding-right: 38px;
+      touch-action: pan-y;
+      user-select: none;
+      cursor: grab;
+      will-change: transform, opacity;
+    }
+    .banner.dismissible:active {
+      cursor: grabbing;
+    }
+    .banner-close-btn {
+      position: absolute;
+      top: 9px;
+      right: 9px;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(15, 23, 42, 0.08);
+      color: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .banner-close-btn:active {
+      background: rgba(15, 23, 42, 0.16);
+    }
+    .banner-swipe-hint {
+      font-size: 11px;
+      font-weight: 500;
+      opacity: 0.72;
+    }
 
     /* Cards & Controls */
     .card {
@@ -399,6 +438,7 @@
     .btn-warning { background: var(--warning); color: #fff; }
     .btn-danger { background: var(--error); color: #fff; }
     .btn-sm { padding: 8px 12px; font-size: 13px; border-radius: 10px; width: auto; white-space: nowrap; flex-shrink: 0; }
+    .btn-my-points { font-size: 17px; }
 
     .btn-stack { display: flex; flex-direction: column; gap: 10px; }
 
@@ -694,7 +734,7 @@
 
         <div id="ai-loading" class="loading-overlay hidden">
           <div class="spinner"></div>
-          <div id="ai-loading-text">고속 AI 인식 중...</div>
+          <div id="ai-loading-text">AI 인식 중...</div>
           <button type="button" class="cancel-scan-btn" onclick="cancelAnalysis(event)">취소</button>
         </div>
       </div>
@@ -702,7 +742,7 @@
       <input type="file" id="fallback-file-input" accept="image/*" capture="environment" class="hidden" onchange="handleFallbackFile(event)" />
 
       <div class="segment">
-        <button id="mode-single-btn" class="active" onclick="setScanMode('single')">1회 1개 스캔</button>
+        <button id="mode-single-btn" class="active" onclick="setScanMode('single')">1개씩 스캔</button>
         <button id="mode-multi-btn" onclick="setScanMode('multi')">다중 스캔 모드</button>
       </div>
 
@@ -727,7 +767,7 @@
       </div>
 
       <div class="btn-stack">
-        <button class="btn btn-primary" onclick="showScreen('check-points')">👤 포인트 확인</button>
+        <button class="btn btn-primary btn-my-points" onclick="showScreen('check-points')">내 포인트 보기</button>
         <button class="btn btn-secondary" onclick="openHistoryFlow()">🔒 최근 거래 내역</button>
       </div>
 
@@ -789,7 +829,7 @@
     <div id="screen-check-points" class="hidden">
       <div class="header">
         <button class="icon-btn" onclick="showScreen('scan')">←</button>
-        <div style="font-size:17px; font-weight:800;">포인트 확인</div>
+        <div style="font-size:17px; font-weight:800;">내 포인트 보기</div>
         <span style="font-size:11px; font-weight:700; background:var(--primary-light); color:var(--primary); padding:5px 8px; border-radius:8px;">조회 전용</span>
       </div>
 
@@ -959,7 +999,7 @@
         <label class="input-label">보유 포인트 (1P 단위)</label>
         <div class="stepper-row">
           <button type="button" class="step-btn" onclick="adjustNumberInput('student-pts-input', -1, 0)">-1</button>
-          <input type="number" id="student-pts-input" step="1" min="0" value="10" class="input-field" style="text-align:center; font-weight:800;" />
+          <input type="number" id="student-pts-input" step="1" min="0" value="0" class="input-field" style="text-align:center; font-weight:800;" />
           <button type="button" class="step-btn" onclick="adjustNumberInput('student-pts-input', 1, 0)">+1</button>
         </div>
       </div>
@@ -1195,13 +1235,102 @@
 
     function showScanAlert(type, htmlContent) {
       const banner = document.getElementById('scan-alert-banner');
-      banner.className = 'banner ' + type;
-      banner.innerHTML = htmlContent;
+      banner.style.transition = '';
+      banner.style.transform = '';
+      banner.style.opacity = '';
+      banner.className = 'banner dismissible ' + type;
+      banner.innerHTML = `
+        <button type="button" class="banner-close-btn" onclick="dismissScanAlert(event)" aria-label="알림 닫기" title="닫기">✕</button>
+        ${htmlContent}
+        <div class="banner-swipe-hint">← 옆으로 밀거나 ✕를 눌러 닫기 →</div>
+      `;
       banner.classList.remove('hidden');
     }
 
+    function dismissScanAlert(event, direction) {
+      if (event) event.stopPropagation();
+      const banner = document.getElementById('scan-alert-banner');
+      if (banner.classList.contains('hidden')) return;
+      const dir = direction || 1;
+      banner.style.transition = 'transform 0.22s ease, opacity 0.22s ease';
+      banner.style.transform = `translateX(${dir * 120}%)`;
+      banner.style.opacity = '0';
+      setTimeout(() => {
+        hideScanAlert();
+      }, 220);
+    }
+
     function hideScanAlert() {
-      document.getElementById('scan-alert-banner').classList.add('hidden');
+      const banner = document.getElementById('scan-alert-banner');
+      banner.classList.add('hidden');
+      banner.style.transition = '';
+      banner.style.transform = '';
+      banner.style.opacity = '';
+    }
+
+    // 알림 배너 좌우 슬라이드 삭제 제스처 초기화
+    function initSwipeToDismissBanner() {
+      const banner = document.getElementById('scan-alert-banner');
+      let startX = 0;
+      let startY = 0;
+      let currentX = 0;
+      let isDragging = false;
+      let isHorizontal = null;
+
+      banner.addEventListener('pointerdown', (e) => {
+        if (e.target.closest('button')) return;
+        isDragging = true;
+        isHorizontal = null;
+        startX = e.clientX;
+        startY = e.clientY;
+        currentX = 0;
+        banner.style.transition = 'none';
+        try { banner.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+
+      banner.addEventListener('pointermove', (e) => {
+        if (!isDragging) return;
+        const dx = e.clientX - startX;
+        const dy = e.clientY - startY;
+
+        if (isHorizontal === null) {
+          if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+            isHorizontal = Math.abs(dx) >= Math.abs(dy);
+          } else {
+            return;
+          }
+        }
+        if (!isHorizontal) {
+          isDragging = false;
+          banner.style.transition = '';
+          banner.style.transform = '';
+          banner.style.opacity = '';
+          return;
+        }
+
+        currentX = dx;
+        const opacity = Math.max(0.15, 1 - Math.abs(dx) / 220);
+        banner.style.transform = `translateX(${dx}px)`;
+        banner.style.opacity = String(opacity);
+      });
+
+      const endDrag = (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        try { banner.releasePointerCapture(e.pointerId); } catch (_) {}
+
+        if (Math.abs(currentX) > 75) {
+          dismissScanAlert(null, currentX > 0 ? 1 : -1);
+        } else {
+          banner.style.transition = 'transform 0.2s ease, opacity 0.2s ease';
+          banner.style.transform = 'translateX(0)';
+          banner.style.opacity = '1';
+        }
+        currentX = 0;
+      };
+
+      banner.addEventListener('pointerup', endDrag);
+      banner.addEventListener('pointercancel', endDrag);
     }
 
     function cancelAnalysis(event) {
@@ -1249,7 +1378,7 @@
       isAnalyzing = true;
       userCancelled = false;
       document.getElementById('camera-shutter-btn').disabled = true;
-      document.getElementById('ai-loading-text').textContent = '사진 압축 중...';
+      document.getElementById('ai-loading-text').textContent = 'AI 인식 중...';
       document.getElementById('ai-loading').classList.remove('hidden');
 
       const reader = new FileReader();
@@ -1322,7 +1451,7 @@
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
 
         if (onStatus) {
-          onStatus(i === 0 ? `고속 AI 인식 중... (${model})` : `대체 고속 모델 전환 중... (${model})`);
+          onStatus(i === 0 ? `연결 확인 중... (${model})` : `대체 모델 확인 중... (${model})`);
         }
 
         const controller = new AbortController();
@@ -1388,7 +1517,7 @@
       document.getElementById('camera-shutter-btn').disabled = true;
       const loadingEl = document.getElementById('ai-loading');
       const loadingText = document.getElementById('ai-loading-text');
-      loadingText.textContent = '고속 AI 인식 중...';
+      loadingText.textContent = 'AI 인식 중...';
       loadingEl.classList.remove('hidden');
 
       try {
@@ -1397,9 +1526,8 @@
 목록: ${snackCatalog || '없음'}
 형식: {"matchedId":"id 또는 null","guessedName":"과자명"}`;
 
-        const rawText = await callGeminiAPI(prompt, base64Image, undefined, (msg) => {
-          loadingText.textContent = msg;
-        });
+        // 사진 인식 시 모델명을 노출하지 않고 "AI 인식 중..."만 유지
+        const rawText = await callGeminiAPI(prompt, base64Image);
         const parsed = extractJsonFromText(rawText);
 
         document.getElementById('captured-preview').classList.add('hidden');
@@ -1782,7 +1910,7 @@
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
           const base64 = canvas.toDataURL('image/jpeg', 0.6).split(',')[1];
           try {
-            document.getElementById('snack-name-input').value = 'AI 분석 중...';
+            document.getElementById('snack-name-input').value = 'AI 인식 중...';
             const resText = await callGeminiAPI(
               '사진 속 한국 과자의 제품명과 봉지 색깔·특징을 JSON으로 답하세요: {"name":"제품명","keywords":"봉지 색깔과 특징"}',
               base64
@@ -1847,7 +1975,7 @@
       document.getElementById('student-modal-title').textContent = existing ? '학생 정보·포인트 수정' : '학생 추가';
       document.getElementById('student-name-input').value = existing ? existing.name : '';
       sel.value = existing ? existing.grade : selectedAdminGrade;
-      document.getElementById('student-pts-input').value = existing ? existing.points : 10;
+      document.getElementById('student-pts-input').value = existing ? existing.points : 0;
       document.getElementById('student-modal').classList.remove('hidden');
     }
 
@@ -1980,6 +2108,7 @@
     }
 
     // Boot
+    initSwipeToDismissBanner();
     updateApiBanner();
     renderSimulatorChips();
     initCamera();
