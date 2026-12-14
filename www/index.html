@@ -137,6 +137,11 @@
       inset: 0;
     }
 
+    /* 거울 화면 상시 적용 */
+    .mirrored {
+      transform: scaleX(-1);
+    }
+
     .camera-fallback {
       position: relative;
       z-index: 2;
@@ -150,7 +155,7 @@
     /* Top Hint Pill inside Viewfinder */
     .viewfinder-hint {
       position: absolute;
-      top: 12px;
+      top: 14px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 4;
@@ -653,7 +658,7 @@
 
       <!-- Camera Viewfinder (Entire area clickable + visual shutter button) -->
       <div class="viewfinder" id="viewfinder" onclick="onViewfinderClick()">
-        <video id="camera-video" autoplay playsinline muted></video>
+        <video id="camera-video" class="mirrored" autoplay playsinline muted></video>
         <img id="captured-preview" class="preview-shot hidden" alt="촬영 이미지" />
         <div id="camera-fallback-msg" class="camera-fallback hidden">
           실시간 카메라가 꺼져 있습니다.<br/>화면을 터치하면 촬영이 시작됩니다
@@ -1077,6 +1082,7 @@
       }
     }
 
+    // 효과음 및 진동 피드백 재생
     function playBeep(type) {
       try {
         const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -1223,9 +1229,12 @@
         canvas.width = Math.round(video.videoWidth * scale);
         canvas.height = Math.round(video.videoHeight * scale);
         const ctx = canvas.getContext('2d');
+        // AI가 과자 봉지 한글을 정확히 읽을 수 있도록 캔버스는 반전 없이 원본 그대로 캡처
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
         const preview = document.getElementById('captured-preview');
+        // 화면에 보이는 미리보기만 거울처럼 좌우 반전 유지
+        preview.classList.add('mirrored');
         preview.src = dataUrl;
         preview.classList.remove('hidden');
         analyzeSnackImage(dataUrl.split(',')[1]);
@@ -1262,6 +1271,7 @@
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
           const dataUrl = canvas.toDataURL('image/jpeg', 0.6);
           const preview = document.getElementById('captured-preview');
+          preview.classList.remove('mirrored');
           preview.src = dataUrl;
           preview.classList.remove('hidden');
           analyzeSnackImage(dataUrl.split(',')[1]);
