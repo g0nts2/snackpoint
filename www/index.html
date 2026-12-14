@@ -100,12 +100,12 @@
 
     .icon-btn:active { background: #F1F5F9; }
 
-    /* Viewfinder */
+    /* Viewfinder (Entire area clickable + visual shutter affordance) */
     .viewfinder {
       position: relative;
       width: 100%;
       flex: 1;
-      min-height: 300px;
+      min-height: 330px;
       background: #0F172A;
       border-radius: 20px;
       overflow: hidden;
@@ -115,6 +115,18 @@
       justify-content: center;
       margin-bottom: 14px;
       box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
+      user-select: none;
+      transition: transform 0.1s ease;
+    }
+
+    .viewfinder:active {
+      transform: scale(0.992);
+    }
+
+    .viewfinder:active .shutter-btn {
+      transform: scale(0.9);
+      background: #EFF6FF;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
     }
 
     .viewfinder video, .viewfinder img.preview-shot {
@@ -130,24 +142,46 @@
       z-index: 2;
       color: #E2E8F0;
       text-align: center;
-      padding: 20px;
+      padding: 20px 24px 76px;
       font-size: 14px;
       line-height: 1.5;
     }
 
+    /* Top Hint Pill inside Viewfinder */
+    .viewfinder-hint {
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 4;
+      background: rgba(15, 23, 42, 0.68);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      color: #F8FAFC;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      pointer-events: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    /* Scan Frame shifted slightly up to make room for bottom shutter button */
     .scan-frame {
       position: relative;
       z-index: 3;
-      width: 68%;
+      width: 62%;
       aspect-ratio: 1 / 1;
-      max-width: 240px;
+      max-width: 210px;
+      margin-bottom: 42px;
       pointer-events: none;
     }
 
     .corner {
       position: absolute;
-      width: 34px;
-      height: 34px;
+      width: 32px;
+      height: 32px;
       border-color: #FFFFFF;
       border-style: solid;
     }
@@ -168,15 +202,75 @@
     }
 
     @keyframes scanMove {
-      0%, 100% { transform: translateY(-55px); }
-      50% { transform: translateY(55px); }
+      0%, 100% { transform: translateY(-48px); }
+      50% { transform: translateY(48px); }
+    }
+
+    /* Bottom Shutter Bar & Tactile Camera Button */
+    .shutter-bar {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 5;
+      padding: 12px 0 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: linear-gradient(to top, rgba(15, 23, 42, 0.78), rgba(15, 23, 42, 0));
+      pointer-events: none;
+    }
+
+    .shutter-btn {
+      pointer-events: auto;
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      border: 4px solid var(--primary);
+      background: #FFFFFF;
+      color: var(--primary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.38), 0 0 0 3px rgba(255, 255, 255, 0.92);
+      transition: transform 0.12s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .shutter-btn:active {
+      transform: scale(0.9);
+      background: #EFF6FF;
+      box-shadow: 0 2px 10px rgba(37, 99, 235, 0.35);
+    }
+
+    .shutter-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .shutter-btn svg {
+      width: 28px;
+      height: 28px;
+      display: block;
+    }
+
+    .shutter-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #FFFFFF;
+      background: rgba(15, 23, 42, 0.65);
+      padding: 3px 10px;
+      border-radius: 999px;
+      letter-spacing: -0.01em;
     }
 
     .loading-overlay {
       position: absolute;
       inset: 0;
       z-index: 6;
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.8);
       color: #fff;
       display: flex;
       flex-direction: column;
@@ -210,6 +304,24 @@
       font-size: 13px;
       font-weight: 700;
       cursor: pointer;
+    }
+
+    /* Toast Message */
+    .toast-box {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: #0F172A;
+      color: #FFFFFF;
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.28);
+      max-width: 90%;
+      text-align: center;
     }
 
     /* Banners */
@@ -539,12 +651,16 @@
 
       <div id="scan-alert-banner" class="banner hidden"></div>
 
+      <!-- Camera Viewfinder (Entire area clickable + visual shutter button) -->
       <div class="viewfinder" id="viewfinder" onclick="onViewfinderClick()">
         <video id="camera-video" autoplay playsinline muted></video>
         <img id="captured-preview" class="preview-shot hidden" alt="촬영 이미지" />
         <div id="camera-fallback-msg" class="camera-fallback hidden">
-          카메라 화면을 터치하면<br/>간식 촬영 및 AI 인식이 시작됩니다
+          실시간 카메라가 꺼져 있습니다.<br/>화면을 터치하면 촬영이 시작됩니다
         </div>
+
+        <div class="viewfinder-hint">과자를 비추고 화면 아무 곳이나 눌러 촬영하세요</div>
+
         <div class="scan-frame">
           <div class="corner tl"></div>
           <div class="corner tr"></div>
@@ -552,9 +668,28 @@
           <div class="corner br"></div>
           <div class="scan-line"></div>
         </div>
+
+        <!-- Prominent Visual Camera Shutter Icon Button -->
+        <div class="shutter-bar">
+          <button
+            type="button"
+            id="camera-shutter-btn"
+            class="shutter-btn"
+            onclick="event.stopPropagation(); onViewfinderClick();"
+            aria-label="간식 촬영하기"
+            title="간식 촬영하기"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+              <circle cx="12" cy="13" r="4"></circle>
+            </svg>
+          </button>
+          <span class="shutter-label">터치하여 촬영</span>
+        </div>
+
         <div id="ai-loading" class="loading-overlay hidden">
           <div class="spinner"></div>
-          <div id="ai-loading-text">AI가 간식을 인식하고 있습니다...</div>
+          <div id="ai-loading-text">고속 AI 인식 중...</div>
           <button type="button" class="cancel-scan-btn" onclick="cancelAnalysis(event)">취소</button>
         </div>
       </div>
@@ -742,6 +877,9 @@
     </div>
   </div>
 
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast-box" class="toast-box hidden"></div>
+
   <!-- PIN MODAL -->
   <div id="pin-modal" class="modal-backdrop hidden">
     <div class="modal-box">
@@ -878,6 +1016,7 @@
     let selectedReadonlyGrade = '초1';
     let selectedAdminGrade = '초1';
     let countdownTimer = null;
+    let toastTimer = null;
     let videoStream = null;
     let isAnalyzing = false;
     let currentAbortController = null;
@@ -917,6 +1056,16 @@
       const pref = getModelPref();
       if (pref === 'auto') return [...FAST_MODEL_CHAIN];
       return [pref, ...FAST_MODEL_CHAIN.filter(m => m !== pref)];
+    }
+
+    function showToast(msg) {
+      const box = document.getElementById('toast-box');
+      box.textContent = msg;
+      box.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 2600);
     }
 
     function updateApiBanner() {
@@ -1057,10 +1206,12 @@
         currentAbortController = null;
       }
       isAnalyzing = false;
+      document.getElementById('camera-shutter-btn').disabled = false;
       document.getElementById('ai-loading').classList.add('hidden');
       document.getElementById('captured-preview').classList.add('hidden');
     }
 
+    // Triggered by tapping anywhere on the viewfinder or the camera icon button
     function onViewfinderClick() {
       if (isAnalyzing) return;
       hideScanAlert();
@@ -1088,6 +1239,7 @@
       if (!file) return;
       isAnalyzing = true;
       userCancelled = false;
+      document.getElementById('camera-shutter-btn').disabled = true;
       document.getElementById('ai-loading-text').textContent = '사진 압축 중...';
       document.getElementById('ai-loading').classList.remove('hidden');
 
@@ -1223,6 +1375,7 @@
     async function analyzeSnackImage(base64Image) {
       isAnalyzing = true;
       userCancelled = false;
+      document.getElementById('camera-shutter-btn').disabled = true;
       const loadingEl = document.getElementById('ai-loading');
       const loadingText = document.getElementById('ai-loading-text');
       loadingText.textContent = '고속 AI 인식 중...';
@@ -1263,6 +1416,7 @@
         }
       } finally {
         isAnalyzing = false;
+        document.getElementById('camera-shutter-btn').disabled = false;
         loadingEl.classList.add('hidden');
       }
     }
@@ -1628,7 +1782,7 @@
             document.getElementById('snack-keywords-input').value = parsed.keywords || '';
           } catch (err) {
             document.getElementById('snack-name-input').value = '';
-            alert(err.message);
+            showToast(err.message || 'AI 분석에 실패했습니다.');
           }
         };
         img.src = e.target.result;
@@ -1761,13 +1915,13 @@
     function changeAdminPin() {
       const newPin = document.getElementById('new-pin-input').value.trim();
       if (!/^\d{4}$/.test(newPin)) {
-        alert('숫자 4자리를 정확히 입력해주세요.');
+        showToast('숫자 4자리를 정확히 입력해주세요.');
         return;
       }
       state.pin = newPin;
       saveState();
       document.getElementById('new-pin-input').value = '';
-      alert('관리자 PIN이 변경되었습니다.');
+      showToast('관리자 PIN이 변경되었습니다.');
     }
 
     function exportBackupJson() {
@@ -1788,13 +1942,13 @@
           if (parsed && Array.isArray(parsed.students) && Array.isArray(parsed.snacks)) {
             state = parsed;
             saveState();
-            alert('데이터가 성공적으로 복원되었습니다.');
+            showToast('데이터가 성공적으로 복원되었습니다.');
             setAdminTab('students');
           } else {
-            alert('올바른 Snackpoint 백업 파일이 아닙니다.');
+            showToast('올바른 Snackpoint 백업 파일이 아닙니다.');
           }
         } catch (err) {
-          alert('파일을 읽는 중 오류가 발생했습니다.');
+          showToast('파일을 읽는 중 오류가 발생했습니다.');
         }
       };
       reader.readAsText(file);
