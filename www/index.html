@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Snackpoint - AI 간식 인식 포인트 결제</title>
+  <!-- Pretendard Font CDN -->
+  <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Pretendard', '-apple-system', 'BlinkMacSystemFont', 'system-ui', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              bg: '#F8FAFC',
+              card: '#FFFFFF',
+              text: '#0F172A',
+              muted: '#64748B',
+              primary: '#2563EB',
+              success: '#16A34A',
+              warning: '#D97706',
+              error: '#DC2626',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #E2E8F0;
+      color: #0F172A;
+      margin: 0;
+      padding: 0;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Animated Blue Scan Line */
+    @keyframes scanLine {
+      0%, 100% { top: 12%; opacity: 0.5; }
+      50% { top: 86%; opacity: 1; }
+    }
+    .scan-line {
+      position: absolute;
+      left: 6%;
+      right: 6%;
+      height: 3.5px;
+      background: linear-gradient(90deg, rgba(37,99,235,0) 0%, #3B82F6 25%, #93C5FD 50%, #3B82F6 75%, rgba(37,99,235,0) 100%);
+      box-shadow: 0 0 14px rgba(59, 130, 246, 0.9);
+      border-radius: 999px;
+      animation: scanLine 2.2s ease-in-out infinite;
+    }
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-8px); }
+      40% { transform: translateX(8px); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+    .animate-shake {
+      animation: shake 0.35s ease-in-out;
+    }
+    @keyframes popIn {
+      0% { transform: scale(0.5); opacity: 0; }
+      70% { transform: scale(1.08); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop {
+      animation: popIn 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    /* Hide number input arrows for clean custom -1/+1 steppers */
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+  </style>
+</head>
+<body class="flex justify-center items-start min-h-[100dvh] bg-slate-200 sm:py-4">
+
+  <!-- Mobile-First App Shell (390px~420px centered on desktop, full screen on mobile) -->
+  <div id="app" class="relative w-full sm:max-w-[400px] min-h-[100dvh] sm:min-h-[820px] sm:max-h-[880px] bg-[#F8FAFC] sm:rounded-[28px] sm:shadow-2xl overflow-hidden flex flex-col">
+
+    <!-- Hidden File Picker for Viewfinder Tap when Camera is Inactive -->
+    <input id="viewfinder-file-input" type="file" accept="image/*" capture="environment" onchange="handleViewfinderFileUpload(event)" class="hidden" />
+
+    <!-- ==================== SCREEN 1: 메인 카메라 스캔 (/) ==================== -->
+    <section id="screen-scan" class="flex-1 flex flex-col min-h-[100dvh] sm:min-h-[820px]">
+      <!-- Top Header -->
+      <header class="bg-white/95 backdrop-blur px-[20px] py-3.5 flex items-center justify-between border-b border-slate-100 z-20">
+        <div class="flex items-center gap-2.5">
+          <!-- Snackpoint Logo -->
+          <svg width="28" height="30" viewBox="0 0 28 30" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M4 4.5C4 3.67157 4.67157 3 5.5 3H22.5C23.3284 3 24 3.67157 24 4.5V25.5C24 26.3284 23.3284 27 22.5 27H5.5C4.67157 27 4 26.3284 4 25.5V4.5Z" fill="#2563EB"/>
+            <path d="M3 2L6 4L9 2L12 4L15 2L18 4L21 2L24 4L25 2V5H3V2Z" fill="#1D4ED8"/>
+            <path d="M3 28L6 26L9 28L12 26L15 28L18 26L21 28L24 26L25 28V25H3V28Z" fill="#1D4ED8"/>
+            <path d="M14 9.2L15.65 12.55L19.35 13.08L16.67 15.69L17.3 19.37L14 17.63L10.7 19.37L11.33 15.69L8.65 13.08L12.35 12.55L14 9.2Z" fill="white"/>
+          </svg>
+          <span class="text-[20px] font-extrabold tracking-tight text-[#0F172A]">Snackpoint</span>
+        </div>
+        <button onclick="openAdminFlow()" aria-label="관리자 모드" class="w-10 h-10 rounded-[12px] bg-slate-100 hover:bg-slate-200 active:scale-95 transition flex items-center justify-center text-slate-600">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </header>
+
+      <!-- Clean Camera Viewfinder ONLY (Tap anywhere on viewfinder to capture/recognize) -->
+      <div id="camera-viewfinder" onclick="handleViewfinderTap(event)" class="relative flex-1 bg-slate-900 overflow-hidden flex flex-col justify-between min-h-[290px] cursor-pointer select-none">
+        <!-- Live Video Element -->
+        <video id="camera-video" autoplay playsinline muted class="hidden absolute inset-0 w-full h-full object-cover"></video>
+        <!-- Captured/Uploaded Image Preview -->
+        <img id="preview-image" alt="간식 미리보기" class="hidden absolute inset-0 w-full h-full object-cover" />
+        <!-- Hidden Canvas for Frame Capture -->
+        <canvas id="capture-canvas" class="hidden"></canvas>
+
+        <!-- Clean Dark Backdrop when Camera is Off -->
+        <div id="camera-placeholder" class="absolute inset-0 bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 flex flex-col items-center justify-end pb-7 px-6 text-center z-10">
+          <p class="text-white/85 text-xs font-semibold bg-black/35 backdrop-blur-sm px-3.5 py-1.5 rounded-full border border-white/10">
+            화면을 터치하여 간식을 촬영하세요
+          </p>
+        </div>
+
+        <!-- White Corner Guide Brackets + Animated Blue Scan Line -->
+        <div class="pointer-events-none absolute inset-0 flex items-center justify-center z-10">
+          <div class="relative w-[225px] h-[180px]">
+            <div class="absolute top-0 left-0 w-9 h-9 border-t-[4px] border-l-[4px] border-white rounded-tl-2xl"></div>
+            <div class="absolute top-0 right-0 w-9 h-9 border-t-[4px] border-r-[4px] border-white rounded-tr-2xl"></div>
+            <div class="absolute bottom-0 left-0 w-9 h-9 border-b-[4px] border-l-[4px] border-white rounded-bl-2xl"></div>
+            <div class="absolute bottom-0 right-0 w-9 h-9 border-b-[4px] border-r-[4px] border-white rounded-br-2xl"></div>
+            <div class="scan-line"></div>
+          </div>
+        </div>
+
+        <!-- AI Analyzing Loading Overlay -->
+        <div id="ai-loading-overlay" onclick="event.stopPropagation()" class="hidden absolute inset-0 z-30 bg-slate-950/70 backdrop-blur-[2px] flex flex-col items-center justify-center px-6 text-center">
+          <div class="w-11 h-11 rounded-full border-4 border-blue-400/30 border-t-blue-400 animate-spin mb-3"></div>
+          <p class="text-white text-sm font-extrabold">AI가 과자를 분석 중입니다...</p>
+          <p class="text-blue-200 text-xs mt-1">잠시만 기다려 주세요</p>
+        </div>
+
+        <!-- Top Floating Status & Unregistered Banner -->
+        <div class="relative z-20 p-3 space-y-2" onclick="event.stopPropagation()">
+          <div class="flex items-center justify-between">
+            <span id="camera-live-badge" class="hidden px-2.5 py-1 rounded-full bg-black/55 backdrop-blur text-white text-[11px] font-bold flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span>
+              LIVE · 터치하여 인식
+            </span>
+            <button id="btn-clear-preview" onclick="clearUploadedPreview()" class="hidden ml-auto px-2.5 py-1 rounded-full bg-black/65 text-white text-[11px] font-bold hover:bg-black/80 transition">
+              ✕ 사진 닫기
+            </button>
+          </div>
+
+          <!-- AI Match Toast Badge -->
+          <div id="ai-match-badge" class="hidden bg-green-600/95 backdrop-blur text-white rounded-[12px] px-3.5 py-2.5 shadow-lg flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+              <span class="text-base">✨</span>
+              <p id="ai-match-text" class="text-xs font-extrabold truncate">AI 인식: 초코파이 · 5P</p>
+            </div>
+            <span id="ai-match-conf" class="text-[10px] font-bold bg-white/20 px-2 py-0.5 rounded-full shrink-0">높음</span>
+          </div>
+
+          <!-- Unregistered Snack Warning Banner -->
+          <div id="unregistered-banner" class="hidden bg-amber-50 border border-amber-300 rounded-[14px] p-3.5 shadow-xl">
+            <div class="flex items-start gap-2.5">
+              <div class="w-6 h-6 rounded-full bg-[#D97706] text-white flex items-center justify-center shrink-0 mt-0.5 text-xs font-extrabold">!</div>
+              <div class="flex-1 min-w-0">
+                <p id="unregistered-title" class="text-xs font-extrabold text-amber-950 leading-snug">등록되지 않은 간식입니다</p>
+                <p id="unregistered-reason" class="text-[11px] text-amber-800 mt-0.5 line-clamp-2"></p>
+                <div class="flex items-center gap-2 mt-2.5">
+                  <button onclick="registerUnknownSnack()" class="px-3 py-1.5 rounded-[10px] bg-[#D97706] hover:bg-amber-700 text-white text-xs font-bold transition">
+                    관리자 모드에서 바로 등록
+                  </button>
+                  <button onclick="hideUnregisteredBanner()" class="px-2.5 py-1.5 rounded-[10px] bg-amber-200/70 hover:bg-amber-200 text-amber-950 text-xs font-bold transition">
+                    닫기
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Control Panel -->
+      <div class="bg-white rounded-t-[24px] -mt-3 relative z-20 px-[20px] pt-4 pb-4 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] flex flex-col gap-3">
+        <!-- Segmented Toggle: 1회 1개 스캔 vs 다중 스캔 모드 -->
+        <div class="bg-slate-100 p-1 rounded-[14px] grid grid-cols-2 gap-1">
+          <button id="mode-single-btn" onclick="setScanMode('single')" class="py-2.5 px-3 rounded-[11px] text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+            <span>1회 1개 스캔</span>
+          </button>
+          <button id="mode-multi-btn" onclick="setScanMode('multi')" class="py-2.5 px-3 rounded-[11px] text-xs font-extrabold flex items-center justify-center gap-1.5 transition">
+            <span>다중 스캔 모드</span>
+          </button>
+        </div>
+
+        <!-- Cart Summary Card -->
+        <div class="bg-[#F8FAFC] border border-slate-200/80 rounded-[16px] p-3">
+          <div class="flex items-center">
+            <div class="w-9 h-9 rounded-[11px] bg-blue-100 text-[#2563EB] flex items-center justify-center mr-3 shrink-0 text-lg">🛍️</div>
+            <div class="flex-1 grid grid-cols-2 divide-x divide-slate-200">
+              <div class="pr-2">
+                <p class="text-[11px] font-medium text-[#64748B]">담긴 간식 수량</p>
+                <p id="cart-count-text" class="text-[17px] font-extrabold text-[#0F172A]">0개</p>
+              </div>
+              <div class="pl-3.5">
+                <p class="text-[11px] font-medium text-[#64748B]">총 포인트</p>
+                <p id="cart-points-text" class="text-[17px] font-extrabold text-[#16A34A]">0P</p>
+              </div>
+            </div>
+          </div>
+          <!-- Multi-scan Cart Chips & Checkout Action -->
+          <div id="cart-multi-area" class="hidden mt-2.5 pt-2.5 border-t border-slate-200/80 space-y-2.5">
+            <div id="cart-chips" class="flex flex-wrap gap-1.5"></div>
+            <div class="grid grid-cols-3 gap-2">
+              <button onclick="clearCart()" class="col-span-1 py-2 rounded-[10px] bg-slate-200/80 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">
+                비우기
+              </button>
+              <button onclick="goToSelectStudent()" class="col-span-2 py-2 rounded-[10px] bg-[#16A34A] hover:bg-green-700 text-white text-xs font-extrabold shadow-sm transition">
+                결제하기 →
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Primary Blue Button: 포인트 확인 (Read-only, No PIN) -->
+        <button onclick="openPointCheckScreen()" class="w-full py-3.5 rounded-[12px] bg-[#2563EB] hover:bg-blue-700 active:scale-[0.98] text-white font-extrabold text-[15px] flex items-center justify-center gap-2 shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/>
+          </svg>
+          <span>포인트 확인</span>
+        </button>
+
+        <!-- Secondary Button: 최근 거래 내역 (PIN-protected) -->
+        <button onclick="openHistoryFlow()" class="w-full py-3 rounded-[12px] bg-white border border-slate-200 hover:bg-slate-50 active:scale-[0.98] text-[#0F172A] font-bold text-sm flex items-center justify-center gap-1.5 transition">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+          <span>최근 거래 내역</span>
+        </button>
+
+        <!-- Collapsible Desktop Test Simulator -->
+        <details class="group pt-0.5">
+          <summary class="list-none flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-slate-600 cursor-pointer py-1">
+            <span>테스트 시뮬레이터</span>
+            <svg class="w-3.5 h-3.5 transition-transform group-open:rotate-180" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+            </svg>
+          </summary>
+          <div id="simulator-buttons" class="mt-2 flex flex-wrap gap-1.5 justify-center pb-1"></div>
+        </details>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 2: 포인트 확인 조회 전용 (/check-points) ==================== -->
+    <section id="screen-check-points" class="hidden flex-1 flex flex-col min-h-[100dvh] sm:min-h-[820px] bg-[#F8FAFC]">
+      <header class="bg-white px-[20px] py-3.5 flex items-center justify-between border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <button onclick="backToScan()" aria-label="뒤로 가기" class="w-9 h-9 -ml-1 rounded-[10px] hover:bg-slate-100 active:scale-95 flex items-center justify-center text-[#0F172A] transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+          </button>
+          <span class="text-[18px] font-extrabold text-[#0F172A]">포인트 확인</span>
+        </div>
+        <span class="px-2.5 py-1 rounded-full bg-slate-100 text-[#64748B] text-[11px] font-bold">조회 전용</span>
+      </header>
+
+      <div class="flex-1 flex flex-col px-[20px] py-4 overflow-y-auto">
+        <!-- 2-Row x 6-Column Fixed Grade Grid (초1~초6 / 중1~고3) -->
+        <div class="bg-white border border-slate-200/80 rounded-[14px] p-1.5 mb-4">
+          <div id="check-grade-grid" class="grid grid-cols-6 gap-1"></div>
+        </div>
+
+        <!-- 2-Column Read-only Student Grid -->
+        <div id="check-student-grid" class="grid grid-cols-2 gap-3 pb-6"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 3: 학생 선택 (/select-student) ==================== -->
+    <section id="screen-select-student" class="hidden flex-1 flex flex-col min-h-[100dvh] sm:min-h-[820px] bg-[#F8FAFC]">
+      <header class="bg-white px-[20px] py-3.5 flex items-center justify-between border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <button onclick="backToScan()" aria-label="뒤로 가기" class="w-9 h-9 -ml-1 rounded-[10px] hover:bg-slate-100 active:scale-95 flex items-center justify-center text-[#0F172A] transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
+            </svg>
+          </button>
+          <span class="text-[18px] font-extrabold text-[#0F172A]">학생 선택</span>
+        </div>
+        <button onclick="openAdminFlow()" aria-label="관리자 모드" class="w-10 h-10 rounded-[12px] bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="flex-1 flex flex-col px-[20px] py-4 overflow-y-auto">
+        <!-- Scanned Snack Summary Card -->
+        <div class="bg-[#EFF6FF] border border-blue-100 rounded-[16px] p-4 flex items-center gap-3.5 mb-4">
+          <div id="select-snack-thumb" class="w-14 h-14 rounded-[14px] bg-white shadow-sm flex items-center justify-center text-3xl overflow-hidden shrink-0">🍫</div>
+          <div class="min-w-0 flex-1">
+            <p id="select-snack-title" class="text-[18px] font-extrabold text-[#0F172A] truncate">초코파이</p>
+            <p class="text-[13px] font-semibold text-[#64748B] mt-0.5">
+              차감 포인트 · <span id="select-snack-cost" class="text-[#2563EB] font-extrabold">5P</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- 2-Row x 6-Column Fixed Grade Grid (초1~초6 / 중1~고3) -->
+        <div class="bg-white border border-slate-200/80 rounded-[14px] p-1.5 mb-4">
+          <div id="select-grade-grid" class="grid grid-cols-6 gap-1"></div>
+        </div>
+
+        <!-- 2-Column Student Grid -->
+        <div id="select-student-grid" class="grid grid-cols-2 gap-3 pb-4"></div>
+
+        <!-- Insufficient Points Error Banner -->
+        <div id="insufficient-banner" class="hidden mt-auto sticky bottom-2 bg-red-50 border border-red-200 rounded-[14px] px-4 py-3 flex items-center gap-2.5 shadow-md">
+          <div class="w-6 h-6 rounded-full bg-[#DC2626] text-white flex items-center justify-center font-extrabold text-xs shrink-0">!</div>
+          <p id="insufficient-text" class="text-sm font-bold text-[#DC2626]">포인트가 부족합니다</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 4: 결제 완료 (/checkout-complete) ==================== -->
+    <section id="screen-complete" class="hidden flex-1 flex flex-col min-h-[100dvh] sm:min-h-[820px] bg-[#F8FAFC]">
+      <header class="bg-white px-[20px] py-3.5 flex items-center border-b border-slate-100">
+        <span class="text-[19px] font-extrabold text-[#0F172A]">Snackpoint</span>
+      </header>
+
+      <div class="flex-1 flex flex-col items-center justify-center px-[20px] py-8 text-center">
+        <!-- Green Checkmark -->
+        <div class="relative mb-5 animate-pop">
+          <span class="absolute -top-3 -left-4 w-4 h-1.5 bg-green-300 rounded-full rotate-45"></span>
+          <span class="absolute top-3 -left-7 w-4 h-1.5 bg-green-200 rounded-full rotate-12"></span>
+          <span class="absolute -top-3 -right-4 w-4 h-1.5 bg-green-300 rounded-full -rotate-45"></span>
+          <span class="absolute top-3 -right-7 w-4 h-1.5 bg-green-200 rounded-full -rotate-12"></span>
+          <div class="w-20 h-20 rounded-full bg-[#16A34A] text-white flex items-center justify-center shadow-lg shadow-green-500/25">
+            <svg class="w-11 h-11" fill="none" stroke="currentColor" stroke-width="3.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+            </svg>
+          </div>
+        </div>
+
+        <h1 class="text-[28px] font-extrabold text-[#0F172A] mb-6">결제 완료!</h1>
+
+        <!-- Deduction Summary Card -->
+        <div class="w-full bg-[#EFF6FF] border border-blue-100 rounded-[16px] p-4 flex items-center justify-between mb-4 text-left">
+          <div class="flex items-center gap-3 min-w-0">
+            <div id="complete-thumb" class="w-12 h-12 rounded-[12px] bg-white flex items-center justify-center text-2xl overflow-hidden shadow-sm shrink-0">🍫</div>
+            <div class="min-w-0">
+              <p id="complete-student-name" class="text-[16px] font-extrabold text-[#0F172A] truncate">김지우 님</p>
+              <p id="complete-item-desc" class="text-[13px] font-medium text-[#64748B] truncate">초코파이 (1개 차감)</p>
+            </div>
+          </div>
+          <span id="complete-deducted" class="text-[20px] font-extrabold text-[#2563EB] shrink-0 ml-2">-5P</span>
+        </div>
+
+        <!-- Remaining Points Card -->
+        <div class="w-full bg-white border border-slate-200 rounded-[16px] py-6 px-4 mb-7 shadow-sm">
+          <p class="text-[14px] font-semibold text-[#64748B] mb-1">남은 포인트</p>
+          <p id="complete-remaining" class="text-[40px] font-extrabold text-[#16A34A] tracking-tight leading-none">7P</p>
+        </div>
+
+        <!-- 3-Second Countdown -->
+        <div class="flex items-center justify-center gap-1.5 text-[#64748B] text-[14px] font-medium mb-5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/>
+          </svg>
+          <span id="complete-countdown-text">3초 후 자동으로 돌아갑니다</span>
+        </div>
+
+        <button onclick="returnToScanFromComplete()" class="w-full py-3.5 rounded-[12px] bg-[#2563EB] hover:bg-blue-700 active:scale-[0.99] text-white font-bold text-[15px] shadow-md transition">
+          즉시 돌아가기
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== SCREEN 5: 관리자 대시보드 (/admin) ==================== -->
+    <section id="screen-admin" class="hidden flex-1 flex flex-col min-h-[100dvh] sm:min-h-[820px] bg-[#F8FAFC]">
+      <header class="bg-white px-[20px] py-3.5 flex items-center justify-between border-b border-slate-200">
+        <div class="flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#2563EB]"></span>
+          <h2 class="text-[18px] font-extrabold text-[#0F172A]">관리자 모드</h2>
+        </div>
+        <button onclick="closeAdminDashboard()" class="px-3.5 py-1.5 rounded-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">
+          닫기
+        </button>
+      </header>
+
+      <!-- 3 Segment Tabs -->
+      <div class="bg-white px-[20px] py-3 border-b border-slate-100">
+        <div class="bg-slate-100 p-1 rounded-[12px] grid grid-cols-3 gap-1">
+          <button id="admin-tab-snacks" onclick="setAdminTab('snacks')" class="py-2 rounded-[9px] text-xs font-bold transition">간식 관리</button>
+          <button id="admin-tab-students" onclick="setAdminTab('students')" class="py-2 rounded-[9px] text-xs font-bold transition">학생·포인트</button>
+          <button id="admin-tab-settings" onclick="setAdminTab('settings')" class="py-2 rounded-[9px] text-xs font-bold transition">PIN 설정</button>
+        </div>
+      </div>
+
+      <div class="flex-1 overflow-y-auto px-[20px] py-4">
+        <!-- TAB 1: 간식 관리 -->
+        <div id="admin-panel-snacks" class="space-y-3">
+          <button onclick="openSnackFormModal()" class="w-full py-3 rounded-[12px] bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm transition">
+            <span>+ 새 간식 등록</span>
+          </button>
+          <div id="admin-snacks-list" class="space-y-2.5 pb-6"></div>
+        </div>
+
+        <!-- TAB 2: 학생·포인트 -->
+        <div id="admin-panel-students" class="hidden space-y-3">
+          <!-- 2-Row x 6-Column Fixed Grade Grid -->
+          <div class="bg-white border border-slate-200 rounded-[12px] p-1.5">
+            <div id="admin-grade-grid" class="grid grid-cols-6 gap-1"></div>
+          </div>
+          <button onclick="openStudentFormModal()" class="w-full py-3 rounded-[12px] bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm flex items-center justify-center gap-1.5 shadow-sm transition">
+            <span>+ 학생 추가</span>
+          </button>
+          <div id="admin-students-list" class="space-y-2.5 pb-6"></div>
+        </div>
+
+        <!-- TAB 3: PIN 설정 & 백업 -->
+        <div id="admin-panel-settings" class="hidden space-y-4 pb-6">
+          <div class="bg-white border border-slate-200 rounded-[16px] p-4">
+            <h3 class="text-[15px] font-extrabold text-[#0F172A] mb-3">관리자 PIN 변경</h3>
+            <div class="space-y-3">
+              <div>
+                <label class="block text-xs font-semibold text-[#64748B] mb-1">현재 PIN (4자리)</label>
+                <input id="input-old-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-sm font-bold tracking-widest focus:outline-none focus:border-[#2563EB]" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-[#64748B] mb-1">새 PIN (4자리)</label>
+                <input id="input-new-pin" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-sm font-bold tracking-widest focus:outline-none focus:border-[#2563EB]" />
+              </div>
+              <button onclick="handleChangePin()" class="w-full py-2.5 rounded-[10px] bg-[#2563EB] hover:bg-blue-700 text-white text-sm font-bold transition">
+                PIN 변경 저장
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white border border-slate-200 rounded-[16px] p-4">
+            <h3 class="text-[15px] font-extrabold text-[#0F172A] mb-1">데이터 백업 · 복원</h3>
+            <p class="text-xs text-[#64748B] mb-3.5">모든 간식, 학생, 포인트, 거래 내역을 JSON 파일로 백업하거나 복원합니다.</p>
+            <div class="grid grid-cols-2 gap-2.5 mb-2.5">
+              <button onclick="exportJsonBackup()" class="py-2.5 px-3 rounded-[10px] bg-slate-100 hover:bg-slate-200 text-[#0F172A] text-xs font-bold transition">
+                JSON 백업
+              </button>
+              <label class="py-2.5 px-3 rounded-[10px] bg-slate-100 hover:bg-slate-200 text-[#0F172A] text-xs font-bold text-center cursor-pointer transition">
+                JSON 복원
+                <input type="file" accept=".json" onchange="importJsonBackup(event)" class="hidden" />
+              </label>
+            </div>
+            <button onclick="confirmResetSampleData()" class="w-full py-2.5 rounded-[10px] bg-red-50 hover:bg-red-100 text-[#DC2626] text-xs font-bold border border-red-200 transition">
+              샘플 데이터로 초기화
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== MODAL: 최근 거래 내역 (/history, PIN 보호) ==================== -->
+    <div id="modal-history" class="hidden absolute inset-0 z-40 bg-[#F8FAFC] flex flex-col">
+      <header class="bg-white px-[20px] py-3.5 flex items-center justify-between border-b border-slate-200">
+        <h2 class="text-[18px] font-extrabold text-[#0F172A]">최근 거래 내역</h2>
+        <button onclick="closeHistoryModal()" class="px-3.5 py-1.5 rounded-[10px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">
+          닫기
+        </button>
+      </header>
+      <div id="history-list" class="flex-1 overflow-y-auto px-[20px] py-4 space-y-3"></div>
+    </div>
+
+    <!-- ==================== MODAL: 관리자 PIN 입력 / 초기 설정 ==================== -->
+    <div id="modal-pin" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full bg-white rounded-t-[24px] sm:rounded-[24px] px-6 pt-6 pb-8 shadow-2xl">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="pin-modal-title" class="text-[18px] font-extrabold text-[#0F172A]">관리자 PIN 입력</h3>
+          <button onclick="closePinModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold">✕</button>
+        </div>
+        <p id="pin-modal-subtitle" class="text-xs text-[#64748B] mb-5">4자리 숫자를 입력해 주세요.</p>
+
+        <div id="pin-dots" class="flex items-center justify-center gap-4 mb-3">
+          <div class="w-4 h-4 rounded-full border-2 border-slate-300 transition"></div>
+          <div class="w-4 h-4 rounded-full border-2 border-slate-300 transition"></div>
+          <div class="w-4 h-4 rounded-full border-2 border-slate-300 transition"></div>
+          <div class="w-4 h-4 rounded-full border-2 border-slate-300 transition"></div>
+        </div>
+        <p id="pin-error-msg" class="text-center text-xs font-bold text-[#DC2626] h-4 mb-4"></p>
+
+        <div class="grid grid-cols-3 gap-2.5">
+          <button onclick="pressPinKey('1')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">1</button>
+          <button onclick="pressPinKey('2')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">2</button>
+          <button onclick="pressPinKey('3')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">3</button>
+          <button onclick="pressPinKey('4')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">4</button>
+          <button onclick="pressPinKey('5')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">5</button>
+          <button onclick="pressPinKey('6')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">6</button>
+          <button onclick="pressPinKey('7')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">7</button>
+          <button onclick="pressPinKey('8')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">8</button>
+          <button onclick="pressPinKey('9')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">9</button>
+          <button onclick="clearPinInput()" class="py-3.5 rounded-[12px] bg-slate-100 hover:bg-slate-200 text-sm font-bold text-slate-600">초기화</button>
+          <button onclick="pressPinKey('0')" class="py-3.5 rounded-[12px] bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-xl font-bold text-[#0F172A]">0</button>
+          <button onclick="backspacePinInput()" class="py-3.5 rounded-[12px] bg-slate-100 hover:bg-slate-200 text-lg font-bold text-slate-600">⌫</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: 간식 등록 / 수정 (1단위 스텝 + -1/+1 버튼) ==================== -->
+    <div id="modal-snack-form" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full bg-white rounded-t-[24px] sm:rounded-[24px] p-5 shadow-2xl max-h-[90dvh] overflow-y-auto">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="snack-form-title" class="text-[17px] font-extrabold text-[#0F172A]">새 간식 등록</h3>
+          <button onclick="closeSnackFormModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold">✕</button>
+        </div>
+
+        <div class="space-y-3.5">
+          <!-- AI Auto-Fill from Photo -->
+          <div class="bg-blue-50/70 border border-blue-100 rounded-[14px] p-3">
+            <div class="flex items-center gap-3">
+              <div id="snack-form-thumb-preview" class="w-12 h-12 rounded-[10px] bg-white border border-blue-100 flex items-center justify-center text-2xl overflow-hidden shrink-0">🍪</div>
+              <div class="flex-1 min-w-0">
+                <label class="w-full py-2 px-3 rounded-[10px] bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition">
+                  <span id="btn-admin-ai-label">📸 사진으로 과자 이름 자동 입력 (AI)</span>
+                  <input id="admin-snack-photo-input" type="file" accept="image/*" capture="environment" onchange="handleAdminSnackPhotoAI(event)" class="hidden" />
+                </label>
+                <p class="text-[11px] text-[#64748B] mt-1">사진을 올리면 AI가 과자 이름과 특징 키워드를 자동으로 채워줍니다.</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-[#64748B] mb-1">간식 이름</label>
+            <input id="snack-input-name" type="text" placeholder="예: 초코파이" class="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-sm focus:outline-none focus:border-[#2563EB]" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-[#64748B] mb-1">AI 인식용 시각 키워드 / 별칭 (쉼표 구분)</label>
+            <input id="snack-input-keywords" type="text" placeholder="예: 오리온, 빨간 봉지, 마시멜로, 초콜릿 파이" class="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-xs focus:outline-none focus:border-[#2563EB]" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-[#64748B] mb-1">차감 포인트 (1P 단위)</label>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="stepInput('snack-input-price', -1, 1)" class="w-11 h-11 rounded-[10px] bg-slate-100 hover:bg-slate-200 active:scale-95 text-[#0F172A] font-extrabold text-base flex items-center justify-center shrink-0 transition">-1</button>
+              <div class="relative flex-1">
+                <input id="snack-input-price" type="number" inputmode="numeric" step="1" min="1" placeholder="5" class="w-full px-3.5 py-2.5 pr-8 rounded-[10px] border border-slate-200 text-center text-base font-extrabold text-[#0F172A] focus:outline-none focus:border-[#2563EB]" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-[#2563EB]">P</span>
+              </div>
+              <button type="button" onclick="stepInput('snack-input-price', 1, 1)" class="w-11 h-11 rounded-[10px] bg-blue-50 hover:bg-blue-100 active:scale-95 text-[#2563EB] font-extrabold text-base flex items-center justify-center shrink-0 transition">+1</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-bold text-[#64748B] mb-1.5">대표 아이콘</label>
+            <div id="snack-emoji-picker" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <button onclick="saveSnackForm()" class="w-full py-3 rounded-[12px] bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm mt-2 transition">
+            저장하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: 학생 추가 / 포인트 수정 (1단위 스텝 + -1/+1 버튼) ==================== -->
+    <div id="modal-student-form" class="hidden absolute inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+      <div class="w-full bg-white rounded-t-[24px] sm:rounded-[24px] p-5 shadow-2xl">
+        <div class="flex items-center justify-between mb-4">
+          <h3 id="student-form-title" class="text-[17px] font-extrabold text-[#0F172A]">학생 추가</h3>
+          <button onclick="closeStudentFormModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center font-bold">✕</button>
+        </div>
+        <div class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-bold text-[#64748B] mb-1">학생 이름</label>
+            <input id="student-input-name" type="text" placeholder="예: 김지우" class="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-sm focus:outline-none focus:border-[#2563EB]" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#64748B] mb-1">학년</label>
+            <select id="student-input-grade" class="w-full px-3.5 py-2.5 rounded-[10px] border border-slate-200 text-sm bg-white focus:outline-none focus:border-[#2563EB]"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-[#64748B] mb-1">보유 포인트 (1P 단위)</label>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="stepInput('student-input-points', -1, 0)" class="w-11 h-11 rounded-[10px] bg-slate-100 hover:bg-slate-200 active:scale-95 text-[#0F172A] font-extrabold text-base flex items-center justify-center shrink-0 transition">-1</button>
+              <div class="relative flex-1">
+                <input id="student-input-points" type="number" inputmode="numeric" step="1" min="0" placeholder="10" class="w-full px-3.5 py-2.5 pr-8 rounded-[10px] border border-slate-200 text-center text-base font-extrabold text-[#0F172A] focus:outline-none focus:border-[#2563EB]" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-[#16A34A]">P</span>
+              </div>
+              <button type="button" onclick="stepInput('student-input-points', 1, 0)" class="w-11 h-11 rounded-[10px] bg-green-50 hover:bg-green-100 active:scale-95 text-[#16A34A] font-extrabold text-base flex items-center justify-center shrink-0 transition">+1</button>
+            </div>
+          </div>
+          <button onclick="saveStudentForm()" class="w-full py-3 rounded-[12px] bg-[#2563EB] hover:bg-blue-700 text-white font-bold text-sm mt-2 transition">
+            저장하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CUSTOM CONFIRM DIALOG ==================== -->
+    <div id="modal-confirm" class="hidden absolute inset-0 z-[60] bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-5">
+      <div class="w-full max-w-[320px] bg-white rounded-[20px] p-5 shadow-2xl text-center">
+        <h4 id="confirm-title" class="text-[17px] font-extrabold text-[#0F172A] mb-2">확인</h4>
+        <p id="confirm-message" class="text-sm text-[#64748B] mb-5 leading-relaxed"></p>
+        <div class="grid grid-cols-2 gap-2.5">
+          <button onclick="closeConfirmModal()" class="py-2.5 rounded-[12px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-bold transition">취소</button>
+          <button id="confirm-ok-btn" class="py-2.5 rounded-[12px] bg-[#DC2626] hover:bg-red-700 text-white text-sm font-bold transition">확인</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TOAST NOTIFICATION ==================== -->
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[70] bg-slate-900/95 text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap"></div>
+
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. CONSTANTS, GEMINI CONFIG & 1-UNIT SAMPLE DATA
+       ========================================================================== */
+    const apiKey = ""; // Canvas runtime automatically injects API key when empty
+    const GEMINI_MODEL = "gemini-3-flash-preview";
+
+    // Fresh localStorage key for 1-unit point scale
+    const STORAGE_KEY = 'snackpoint_v6_data';
+
+    // 2 rows x 6 columns: 초1~초6 (Row 1), 중1~고3 (Row 2)
+    const GRADES = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
+    const EMOJI_OPTIONS = ['🍫', '🥔', '🦐', '🍬', '🍪', '⚾', '🍩', '🥨', '🧃', '🍦', '🍿', '🍯'];
+
+    const DEFAULT_SNACKS = [
+      { id: 'snack-1', name: '초코파이', price: 5, emoji: '🍫', keywords: '오리온, 롯데, 빨간 봉지, 초콜릿 파이, 마시멜로, Choco Pie', thumbnail: null },
+      { id: 'snack-2', name: '포카칩', price: 8, emoji: '🥔', keywords: '오리온, 파란 봉지, 초록 봉지, 감자칩, 어니언, 오리지널, Poca Chip', thumbnail: null },
+      { id: 'snack-3', name: '새우깡', price: 4, emoji: '🦐', keywords: '농심, 주황색 봉지, 새우 스낵, Saeukkang', thumbnail: null },
+      { id: 'snack-4', name: '마이쮸', price: 2, emoji: '🍬', keywords: '크라운, 딸기맛, 사과맛, 포도맛, 츄잉캔디, MyChew', thumbnail: null },
+      { id: 'snack-5', name: '칸쵸', price: 6, emoji: '🍪', keywords: '롯데, 초코 비스킷, 캐릭터 과자, Kancho', thumbnail: null }
+    ];
+
+    const DEFAULT_STUDENTS = [
+      { id: 'st-101', name: '김지우', grade: '초1', points: 12 },
+      { id: 'st-102', name: '이서연', grade: '초1', points: 9 },
+      { id: 'st-103', name: '박지민', grade: '초1', points: 7 },
+      { id: 'st-104', name: '이준호', grade: '초1', points: 3 },
+      { id: 'st-105', name: '최유나', grade: '초1', points: 15 },
+      { id: 'st-106', name: '정하은', grade: '초1', points: 6 },
+      { id: 'st-201', name: '한서윤', grade: '초2', points: 14 },
+      { id: 'st-202', name: '윤도윤', grade: '초2', points: 8 },
+      { id: 'st-301', name: '송시우', grade: '초3', points: 18 },
+      { id: 'st-302', name: '조아린', grade: '초3', points: 5 },
+      { id: 'st-401', name: '오예준', grade: '초4', points: 11 },
+      { id: 'st-402', name: '신지유', grade: '초4', points: 9 },
+      { id: 'st-501', name: '황다은', grade: '초5', points: 16 },
+      { id: 'st-502', name: '안우진', grade: '초5', points: 7 },
+      { id: 'st-601', name: '문수아', grade: '초6', points: 13 },
+      { id: 'st-602', name: '양현우', grade: '초6', points: 20 },
+      { id: 'st-701', name: '백지호', grade: '중1', points: 15 },
+      { id: 'st-702', name: '장채원', grade: '중1', points: 10 },
+      { id: 'st-801', name: '노민성', grade: '중2', points: 12 },
+      { id: 'st-802', name: '홍예린', grade: '중2', points: 19 },
+      { id: 'st-901', name: '유태양', grade: '중3', points: 22 },
+      { id: 'st-902', name: '전소율', grade: '중3', points: 8 },
+      { id: 'st-1001', name: '강도윤', grade: '고1', points: 17 },
+      { id: 'st-1002', name: '서예진', grade: '고1', points: 14 },
+      { id: 'st-1101', name: '임하준', grade: '고2', points: 25 },
+      { id: 'st-1102', name: '배수빈', grade: '고2', points: 11 },
+      { id: 'st-1201', name: '권민재', grade: '고3', points: 21 },
+      { id: 'st-1202', name: '남지현', grade: '고3', points: 16 }
+    ];
+
+    /* ==========================================================================
+       2. APPLICATION STATE
+       ========================================================================== */
+    let state = {
+      snacks: [],
+      students: [],
+      transactions: [],
+      pin: null,
+      scanMode: 'single', // 'single' | 'multi'
+      cart: [],
+      checkGrade: '초1',
+      selectedGrade: '초1',
+      adminGrade: '초1',
+      adminTab: 'snacks',
+      cameraStream: null,
+      isAnalyzing: false,
+      pendingUnknownSnack: null,
+      editingSnackId: null,
+      selectedSnackEmoji: '🍪',
+      snackFormThumbnail: null,
+      editingStudentId: null,
+      countdownTimer: null
+    };
+
+    let pinFlow = {
+      mode: 'verify',
+      input: '',
+      firstPin: '',
+      onSuccess: null
+    };
+
+    /* ==========================================================================
+       3. WEB AUDIO API FEEDBACK
+       ========================================================================== */
+    let audioCtx = null;
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playBeep() {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(1180, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.12);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.12);
+      } catch (e) {}
+    }
+
+    function playSuccessChime() {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        [523.25, 659.25, 783.99].forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'triangle';
+          const start = ctx.currentTime + idx * 0.08;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.14, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.22);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.22);
+        });
+      } catch (e) {}
+    }
+
+    function playErrorBuzz() {
+      try {
+        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(190, ctx.currentTime);
+        osc.frequency.linearRampToValueAtTime(140, ctx.currentTime + 0.22);
+        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.24);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.24);
+      } catch (e) {}
+    }
+
+    /* ==========================================================================
+       4. LOCAL STORAGE PERSISTENCE (v6 1-Unit Scale)
+       ========================================================================== */
+    function loadData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.snacks = Array.isArray(parsed.snacks) ? parsed.snacks : [...DEFAULT_SNACKS];
+          state.students = Array.isArray(parsed.students) ? parsed.students : [...DEFAULT_STUDENTS];
+          state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+          state.pin = parsed.pin || null;
+        } else {
+          state.snacks = [...DEFAULT_SNACKS];
+          state.students = [...DEFAULT_STUDENTS];
+          state.transactions = [];
+          state.pin = null;
+          saveData();
+        }
+      } catch (e) {
+        state.snacks = [...DEFAULT_SNACKS];
+        state.students = [...DEFAULT_STUDENTS];
+        state.transactions = [];
+        state.pin = null;
+      }
+    }
+
+    function saveData() {
+      try {
+        const payload = {
+          snacks: state.snacks,
+          students: state.students,
+          transactions: state.transactions,
+          pin: state.pin
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {
+        showToast('저장 공간이 부족하거나 오류가 발생했습니다.');
+      }
+    }
+
+    /* ==========================================================================
+       5. GEMINI VISION API HELPER (WITH EXPONENTIAL BACKOFF)
+       ========================================================================== */
+    async function callGeminiWithRetry(payload, maxRetries = 3) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${apiKey}`;
+      let delay = 1000;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const response = await fetch(apiUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          });
+
+          if (!response.ok) {
+            if ((response.status === 429 || response.status >= 500) && attempt < maxRetries) {
+              await new Promise(r => setTimeout(r, delay));
+              delay *= 2;
+              continue;
+            }
+            throw new Error(`HTTP ${response.status}`);
+          }
+
+          const result = await response.json();
+          const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) throw new Error('Empty AI response');
+          return JSON.parse(text);
+        } catch (err) {
+          if (attempt < maxRetries) {
+            await new Promise(r => setTimeout(r, delay));
+            delay *= 2;
+          } else {
+            throw err;
+          }
+        }
+      }
+    }
+
+    async function recognizeSnackWithGemini(base64Data, mimeType, thumbDataUrl) {
+      if (state.isAnalyzing) return;
+      state.isAnalyzing = true;
+      setAiLoading(true);
+      hideUnregisteredBanner();
+
+      const registeredListText = state.snacks.map(s =>
+        `- ID: "${s.id}", 이름: "${s.name}", 키워드: "${s.keywords || ''}"`
+      ).join('\n');
+
+      const prompt = `당신은 한국 학원 간식 매점의 AI 과자 인식기입니다.
+첨부된 사진 속 과자/간식을 분석하고, 아래 등록된 간식 목록 중 일치하는 항목이 있는지 판별하세요.
+
+[등록된 간식 목록]
+${registeredListText}
+
+규칙:
+1. 사진 속 과자가 등록된 간식 목록의 항목과 일치하면 matched: true, matchedSnackId에 해당 ID를 넣으세요.
+2. 목록에 없는 과자라면 matched: false, matchedSnackId: null로 설정하고 detectedName에 한국어 과자 이름을 추정해 넣으세요.
+3. 과자가 보이지 않거나 식별 불가능하면 matched: false, detectedName에 "알 수 없는 간식"을 넣으세요.`;
+
+      const payload = {
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              matched: { type: 'BOOLEAN' },
+              matchedSnackId: { type: 'STRING', nullable: true },
+              detectedName: { type: 'STRING' },
+              confidence: { type: 'STRING' },
+              reason: { type: 'STRING' }
+            },
+            required: ['matched', 'detectedName']
+          }
+        }
+      };
+
+      try {
+        const aiResult = await callGeminiWithRetry(payload);
+        if (aiResult.matched && aiResult.matchedSnackId) {
+          const found = state.snacks.find(s => s.id === aiResult.matchedSnackId);
+          if (found) {
+            handleRecognizedSnack(found, aiResult.confidence || '높음');
+          } else {
+            showUnregisteredBanner(aiResult.detectedName, aiResult.reason, thumbDataUrl);
+          }
+        } else {
+          showUnregisteredBanner(aiResult.detectedName || '미등록 간식', aiResult.reason || '등록된 간식 목록에서 찾지 못했습니다.', thumbDataUrl);
+        }
+      } catch (err) {
+        showToast('AI 인식 중 오류가 발생했습니다. 다시 시도해 주세요.');
+        playErrorBuzz();
+      } finally {
+        state.isAnalyzing = false;
+        setAiLoading(false);
+      }
+    }
+
+    /* ==========================================================================
+       6. CAMERA & VIEWFINDER INTERACTION
+       ========================================================================== */
+    async function startCamera() {
+      const video = document.getElementById('camera-video');
+      const placeholder = document.getElementById('camera-placeholder');
+      const liveBadge = document.getElementById('camera-live-badge');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return;
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        state.cameraStream = stream;
+        video.srcObject = stream;
+        video.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        liveBadge.classList.remove('hidden');
+      } catch (e) {
+        // Silent fallback: tapping viewfinder will open file/camera picker
+      }
+    }
+
+    function stopCamera() {
+      if (state.cameraStream) {
+        state.cameraStream.getTracks().forEach(t => t.stop());
+        state.cameraStream = null;
+      }
+      document.getElementById('camera-video').classList.add('hidden');
+      document.getElementById('camera-live-badge').classList.add('hidden');
+      document.getElementById('camera-placeholder').classList.remove('hidden');
+    }
+
+    function handleViewfinderTap(event) {
+      if (state.isAnalyzing) return;
+      const video = document.getElementById('camera-video');
+
+      if (state.cameraStream && video.videoWidth > 0) {
+        // Capture current frame from live camera
+        const canvas = document.getElementById('capture-canvas');
+        const maxDim = 640;
+        const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const base64 = dataUrl.split(',')[1];
+        showPreviewImage(dataUrl);
+        recognizeSnackWithGemini(base64, 'image/jpeg', dataUrl);
+      } else {
+        // Open native camera / photo file picker
+        document.getElementById('viewfinder-file-input').click();
+      }
+    }
+
+    function handleViewfinderFileUpload(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      resizeImageFile(file, 640, (dataUrl, base64, mimeType) => {
+        showPreviewImage(dataUrl);
+        recognizeSnackWithGemini(base64, mimeType, dataUrl);
+      });
+    }
+
+    function resizeImageFile(file, maxDim, callback) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('capture-canvas');
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          callback(dataUrl, dataUrl.split(',')[1], 'image/jpeg');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function showPreviewImage(dataUrl) {
+      const img = document.getElementById('preview-image');
+      img.src = dataUrl;
+      img.classList.remove('hidden');
+      document.getElementById('btn-clear-preview').classList.remove('hidden');
+    }
+
+    function clearUploadedPreview() {
+      const img = document.getElementById('preview-image');
+      img.src = '';
+      img.classList.add('hidden');
+      document.getElementById('btn-clear-preview').classList.add('hidden');
+      hideUnregisteredBanner();
+    }
+
+    function setAiLoading(isLoading) {
+      document.getElementById('ai-loading-overlay').classList.toggle('hidden', !isLoading);
+    }
+
+    /* ==========================================================================
+       7. SCAN MODE, CART & RECOGNITION FLOW
+       ========================================================================== */
+    function setScanMode(mode) {
+      state.scanMode = mode;
+      const singleBtn = document.getElementById('mode-single-btn');
+      const multiBtn = document.getElementById('mode-multi-btn');
+
+      if (mode === 'single') {
+        singleBtn.className = 'py-2.5 px-3 rounded-[11px] text-xs font-extrabold flex items-center justify-center gap-1.5 bg-[#2563EB] text-white shadow-sm transition';
+        multiBtn.className = 'py-2.5 px-3 rounded-[11px] text-xs font-extrabold flex items-center justify-center gap-1.5 text-[#64748B] hover:text-[#0F172A] transition';
+        state.cart = [];
+      } else {
+        multiBtn.className = 'py-2.5 px-3 rounded-[11px] text-xs font-extrabold flex items-center justify-center gap-1.5 bg-[#2563EB] text-white shadow-sm transition';
+        singleBtn.className = 'py-2.5 px-3 rounded-[11px] text-xs font-extrabold flex items-center justify-center gap-1.5 text-[#64748B] hover:text-[#0F172A] transition';
+      }
+      renderCartSummary();
+    }
+
+    function handleRecognizedSnack(snack, confidence = '높음') {
+      playBeep();
+      showAiMatchBadge(snack, confidence);
+
+      if (state.scanMode === 'single') {
+        state.cart = [{ snackId: snack.id, name: snack.name, price: snack.price, emoji: snack.emoji, thumbnail: snack.thumbnail, qty: 1 }];
+        renderCartSummary();
+        setTimeout(() => goToSelectStudent(), 380);
+      } else {
+        const existing = state.cart.find(item => item.snackId === snack.id);
+        if (existing) existing.qty += 1;
+        else state.cart.push({ snackId: snack.id, name: snack.name, price: snack.price, emoji: snack.emoji, thumbnail: snack.thumbnail, qty: 1 });
+        renderCartSummary();
+        showToast(`${snack.name} (${snack.price}P) 담김`);
+      }
+    }
+
+    function simulateSnackScan(snackId) {
+      hideUnregisteredBanner();
+      if (snackId === 'unknown') {
+        playErrorBuzz();
+        showUnregisteredBanner('허니버터칩', '등록된 간식 목록에 없는 과자입니다.', null);
+        return;
+      }
+      const snack = state.snacks.find(s => s.id === snackId);
+      if (snack) handleRecognizedSnack(snack, '높음');
+    }
+
+    function showAiMatchBadge(snack, confidence) {
+      const badge = document.getElementById('ai-match-badge');
+      document.getElementById('ai-match-text').textContent = `AI 인식: ${snack.name} · ${snack.price}P`;
+      document.getElementById('ai-match-conf').textContent = confidence;
+      badge.classList.remove('hidden');
+      clearTimeout(badge._timer);
+      badge._timer = setTimeout(() => badge.classList.add('hidden'), 2200);
+    }
+
+    function showUnregisteredBanner(detectedName, reason, thumbnail) {
+      state.pendingUnknownSnack = { detectedName, thumbnail };
+      document.getElementById('unregistered-title').textContent = `등록되지 않은 간식입니다 (AI 추정: ${detectedName})`;
+      document.getElementById('unregistered-reason').textContent = reason || '';
+      document.getElementById('unregistered-banner').classList.remove('hidden');
+    }
+
+    function hideUnregisteredBanner() {
+      document.getElementById('unregistered-banner').classList.add('hidden');
+      state.pendingUnknownSnack = null;
+    }
+
+    function registerUnknownSnack() {
+      const pending = state.pendingUnknownSnack;
+      hideUnregisteredBanner();
+      openPinFlow(() => {
+        openAdminDashboard('snacks');
+        openSnackFormModal(null, pending);
+      });
+    }
+
+    function clearCart() {
+      state.cart = [];
+      renderCartSummary();
+    }
+
+    function renderCartSummary() {
+      const totalQty = state.cart.reduce((sum, i) => sum + i.qty, 0);
+      const totalPoints = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+      document.getElementById('cart-count-text').textContent = `${totalQty}개`;
+      document.getElementById('cart-points-text').textContent = `${totalPoints.toLocaleString()}P`;
+
+      const multiArea = document.getElementById('cart-multi-area');
+      const chipsEl = document.getElementById('cart-chips');
+      if (state.scanMode === 'multi' && totalQty > 0) {
+        multiArea.classList.remove('hidden');
+        chipsEl.innerHTML = state.cart.map(item => `
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white border border-slate-200 text-xs font-bold text-[#0F172A]">
+            <span>${item.emoji || '🍪'}</span>
+            <span>${escapeHtml(item.name)} ×${item.qty}</span>
+            <span class="text-[#2563EB]">${(item.price * item.qty).toLocaleString()}P</span>
+          </span>
+        `).join('');
+      } else {
+        multiArea.classList.add('hidden');
+        chipsEl.innerHTML = '';
+      }
+    }
+
+    function renderSimulatorButtons() {
+      const container = document.getElementById('simulator-buttons');
+      const snackBtns = state.snacks.map(s => `
+        <button onclick="simulateSnackScan('${s.id}')" class="px-2.5 py-1.5 rounded-[10px] bg-slate-100 hover:bg-slate-200 text-[#0F172A] text-[11px] font-bold transition">
+          ${s.emoji || '🍪'} ${escapeHtml(s.name)} (${s.price}P)
+        </button>
+      `).join('');
+      container.innerHTML = snackBtns + `
+        <button onclick="simulateSnackScan('unknown')" class="px-2.5 py-1.5 rounded-[10px] bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 text-[11px] font-bold transition">
+          ⚠️ 미등록 간식 테스트
+        </button>
+      `;
+    }
+
+    /* ==========================================================================
+       8. SCREEN NAVIGATION
+       ========================================================================== */
+    function showScreen(screenId) {
+      ['screen-scan', 'screen-check-points', 'screen-select-student', 'screen-complete', 'screen-admin'].forEach(id => {
+        document.getElementById(id).classList.toggle('hidden', id !== screenId);
+      });
+    }
+
+    function backToScan() {
+      clearTimeout(state.countdownTimer);
+      clearUploadedPreview();
+      if (state.scanMode === 'single') {
+        state.cart = [];
+        renderCartSummary();
+      }
+      showScreen('screen-scan');
+    }
+
+    /* ==========================================================================
+       9. READ-ONLY POINT CHECK SCREEN (/check-points)
+       ========================================================================== */
+    function openPointCheckScreen() {
+      renderCheckGradeGrid();
+      renderCheckStudentGrid();
+      showScreen('screen-check-points');
+    }
+
+    function renderCheckGradeGrid() {
+      const container = document.getElementById('check-grade-grid');
+      container.innerHTML = GRADES.map(g => {
+        const active = g === state.checkGrade;
+        return `
+          <button onclick="selectCheckGrade('${g}')" class="py-2 rounded-[9px] text-xs font-extrabold transition ${active ? 'bg-[#2563EB] text-white shadow-sm' : 'text-[#64748B] hover:bg-slate-100'}">
+            ${g}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCheckGrade(grade) {
+      state.checkGrade = grade;
+      renderCheckGradeGrid();
+      renderCheckStudentGrid();
+    }
+
+    function renderCheckStudentGrid() {
+      const container = document.getElementById('check-student-grid');
+      const list = state.students.filter(s => s.grade === state.checkGrade);
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="col-span-2 text-center py-12 text-sm text-[#64748B]">등록된 학생이 없습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(st => `
+        <div class="bg-white border border-slate-200/90 rounded-[16px] py-4 px-3 text-center shadow-sm">
+          <p class="text-[16px] font-extrabold text-[#0F172A] truncate">${escapeHtml(st.name)}</p>
+          <p class="text-[16px] font-extrabold text-[#16A34A] mt-1">${st.points.toLocaleString()}P</p>
+        </div>
+      `).join('');
+    }
+
+    /* ==========================================================================
+       10. STUDENT SELECT & CHECKOUT (/select-student -> /checkout-complete)
+       ========================================================================== */
+    function goToSelectStudent() {
+      if (state.cart.length === 0) return;
+
+      const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
+      const totalPoints = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const first = state.cart[0];
+
+      const thumbEl = document.getElementById('select-snack-thumb');
+      if (first.thumbnail) {
+        thumbEl.innerHTML = `<img src="${first.thumbnail}" class="w-full h-full object-cover" alt="" />`;
+      } else {
+        thumbEl.textContent = first.emoji || '🍪';
+      }
+
+      document.getElementById('select-snack-title').textContent =
+        state.cart.length === 1 && first.qty === 1
+          ? first.name
+          : `${first.name} 외 ${totalQty - 1}개`;
+      document.getElementById('select-snack-cost').textContent = `${totalPoints.toLocaleString()}P`;
+
+      document.getElementById('insufficient-banner').classList.add('hidden');
+      renderSelectGradeGrid();
+      renderSelectStudentGrid();
+      showScreen('screen-select-student');
+    }
+
+    function renderSelectGradeGrid() {
+      const container = document.getElementById('select-grade-grid');
+      container.innerHTML = GRADES.map(g => {
+        const active = g === state.selectedGrade;
+        return `
+          <button onclick="selectCheckoutGrade('${g}')" class="py-2 rounded-[9px] text-xs font-extrabold transition ${active ? 'bg-[#2563EB] text-white shadow-sm' : 'text-[#64748B] hover:bg-slate-100'}">
+            ${g}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCheckoutGrade(grade) {
+      state.selectedGrade = grade;
+      document.getElementById('insufficient-banner').classList.add('hidden');
+      renderSelectGradeGrid();
+      renderSelectStudentGrid();
+    }
+
+    function renderSelectStudentGrid() {
+      const container = document.getElementById('select-student-grid');
+      const list = state.students.filter(s => s.grade === state.selectedGrade);
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="col-span-2 text-center py-12 text-sm text-[#64748B]">등록된 학생이 없습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(st => `
+        <button onclick="handleStudentCheckout('${st.id}')" class="bg-white border border-slate-200/90 hover:border-[#2563EB] active:scale-[0.97] rounded-[16px] py-4 px-3 text-center shadow-sm transition">
+          <p class="text-[16px] font-extrabold text-[#0F172A] truncate">${escapeHtml(st.name)}</p>
+          <p class="text-[14px] font-bold text-[#16A34A] mt-1">${st.points.toLocaleString()}P</p>
+        </button>
+      `).join('');
+    }
+
+    function handleStudentCheckout(studentId) {
+      const student = state.students.find(s => s.id === studentId);
+      if (!student) return;
+
+      const totalCost = state.cart.reduce((s, i) => s + i.price * i.qty, 0);
+      const totalQty = state.cart.reduce((s, i) => s + i.qty, 0);
+
+      if (student.points < totalCost) {
+        playErrorBuzz();
+        const banner = document.getElementById('insufficient-banner');
+        document.getElementById('insufficient-text').textContent =
+          `${student.name} 학생의 포인트가 부족합니다 (보유 ${student.points}P / 필요 ${totalCost}P)`;
+        banner.classList.remove('hidden', 'animate-shake');
+        void banner.offsetWidth;
+        banner.classList.add('animate-shake');
+        return;
+      }
+
+      // Deduct points & record transaction
+      student.points -= totalCost;
+      const first = state.cart[0];
+      const itemSummary = state.cart.map(i => i.qty > 1 ? `${i.name} ×${i.qty}` : i.name).join(', ');
+
+      const tx = {
+        id: 'tx-' + Date.now(),
+        timestamp: new Date().toISOString(),
+        studentId: student.id,
+        studentName: student.name,
+        grade: student.grade,
+        items: [...state.cart],
+        itemSummary,
+        totalQty,
+        totalPoints: totalCost,
+        status: 'COMPLETED'
+      };
+      state.transactions.unshift(tx);
+      saveData();
+      playSuccessChime();
+
+      // Populate Checkout Complete Screen
+      const thumbEl = document.getElementById('complete-thumb');
+      if (first.thumbnail) {
+        thumbEl.innerHTML = `<img src="${first.thumbnail}" class="w-full h-full object-cover" alt="" />`;
+      } else {
+        thumbEl.textContent = first.emoji || '🍪';
+      }
+      document.getElementById('complete-student-name').textContent = `${student.name} 님`;
+      document.getElementById('complete-item-desc').textContent = `${itemSummary} (${totalQty}개 차감)`;
+      document.getElementById('complete-deducted').textContent = `-${totalCost.toLocaleString()}P`;
+      document.getElementById('complete-remaining').textContent = `${student.points.toLocaleString()}P`;
+
+      state.cart = [];
+      renderCartSummary();
+      showScreen('screen-complete');
+      startCompleteCountdown();
+    }
+
+    function startCompleteCountdown() {
+      clearInterval(state.countdownTimer);
+      let sec = 3;
+      const el = document.getElementById('complete-countdown-text');
+      el.textContent = `${sec}초 후 자동으로 돌아갑니다`;
+
+      state.countdownTimer = setInterval(() => {
+        sec -= 1;
+        if (sec <= 0) {
+          clearInterval(state.countdownTimer);
+          returnToScanFromComplete();
+        } else {
+          el.textContent = `${sec}초 후 자동으로 돌아갑니다`;
+        }
+      }, 1000);
+    }
+
+    function returnToScanFromComplete() {
+      clearInterval(state.countdownTimer);
+      clearUploadedPreview();
+      showScreen('screen-scan');
+    }
+
+    /* ==========================================================================
+       11. RECENT TRANSACTIONS MODAL (/history, PIN-PROTECTED)
+       ========================================================================== */
+    function openHistoryFlow() {
+      openPinFlow(() => {
+        renderHistoryList();
+        document.getElementById('modal-history').classList.remove('hidden');
+      });
+    }
+
+    function closeHistoryModal() {
+      document.getElementById('modal-history').classList.add('hidden');
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('history-list');
+      if (state.transactions.length === 0) {
+        container.innerHTML = `<div class="text-center py-16 text-sm text-[#64748B]">아직 결제 내역이 없습니다.</div>`;
+        return;
+      }
+
+      const latestCompletedIndex = state.transactions.findIndex(t => t.status === 'COMPLETED');
+
+      container.innerHTML = state.transactions.map((tx, idx) => {
+        const isRefunded = tx.status === 'REFUNDED';
+        const isLatestRefundable = idx === latestCompletedIndex;
+        const timeStr = formatTime(tx.timestamp);
+
+        return `
+          <div class="bg-white border ${isLatestRefundable ? 'border-blue-200 shadow-sm' : 'border-slate-200/80'} rounded-[16px] p-4">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-md bg-slate-100 text-[11px] font-bold text-[#64748B]">${tx.grade}</span>
+                  <span class="text-[15px] font-extrabold text-[#0F172A]">${escapeHtml(tx.studentName)}</span>
+                  ${isRefunded ? '<span class="px-2 py-0.5 rounded-md bg-red-50 text-[#DC2626] text-[10px] font-extrabold">취소됨</span>' : ''}
+                </div>
+                <p class="text-xs font-medium text-[#64748B] mt-1">${escapeHtml(tx.itemSummary)}</p>
+                <p class="text-[11px] text-slate-400 mt-0.5">${timeStr}</p>
+              </div>
+              <span class="text-[16px] font-extrabold ${isRefunded ? 'line-through text-slate-400' : 'text-[#2563EB]'} shrink-0">
+                -${tx.totalPoints.toLocaleString()}P
+              </span>
+            </div>
+            ${isLatestRefundable ? `
+              <button onclick="confirmRefundTransaction('${tx.id}')" class="mt-3 w-full py-2.5 rounded-[10px] bg-red-50 hover:bg-red-100 text-[#DC2626] border border-red-200 text-xs font-extrabold transition">
+                직전 결제 취소 (환불)
+              </button>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function confirmRefundTransaction(txId) {
+      const tx = state.transactions.find(t => t.id === txId);
+      if (!tx || tx.status === 'REFUNDED') return;
+
+      openConfirmModal(
+        '직전 결제 취소 (환불)',
+        `${tx.studentName} 학생에게 ${tx.totalPoints.toLocaleString()}P를 환불하시겠습니까?`,
+        () => {
+          const student = state.students.find(s => s.id === tx.studentId);
+          if (student) student.points += tx.totalPoints;
+          tx.status = 'REFUNDED';
+          saveData();
+          renderHistoryList();
+          showToast(`${tx.studentName} 학생에게 ${tx.totalPoints}P가 환불되었습니다.`);
+        }
+      );
+    }
+
+    /* ==========================================================================
+       12. PIN AUTHENTICATION MODAL
+       ========================================================================== */
+    function openAdminFlow() {
+      openPinFlow(() => openAdminDashboard('snacks'));
+    }
+
+    function openPinFlow(onSuccess) {
+      pinFlow.input = '';
+      pinFlow.firstPin = '';
+      pinFlow.onSuccess = onSuccess;
+
+      if (!state.pin) {
+        pinFlow.mode = 'setup1';
+        document.getElementById('pin-modal-title').textContent = '초기 관리자 PIN 설정';
+        document.getElementById('pin-modal-subtitle').textContent = '관리자 및 거래 내역 보호용 4자리 숫자를 설정해 주세요.';
+      } else {
+        pinFlow.mode = 'verify';
+        document.getElementById('pin-modal-title').textContent = '관리자 PIN 입력';
+        document.getElementById('pin-modal-subtitle').textContent = '4자리 숫자를 입력해 주세요.';
+      }
+
+      document.getElementById('pin-error-msg').textContent = '';
+      updatePinDots();
+      document.getElementById('modal-pin').classList.remove('hidden');
+    }
+
+    function closePinModal() {
+      document.getElementById('modal-pin').classList.add('hidden');
+    }
+
+    function pressPinKey(digit) {
+      if (pinFlow.input.length >= 4) return;
+      pinFlow.input += digit;
+      document.getElementById('pin-error-msg').textContent = '';
+      updatePinDots();
+
+      if (pinFlow.input.length === 4) {
+        setTimeout(processPinSubmit, 120);
+      }
+    }
+
+    function clearPinInput() {
+      pinFlow.input = '';
+      document.getElementById('pin-error-msg').textContent = '';
+      updatePinDots();
+    }
+
+    function backspacePinInput() {
+      pinFlow.input = pinFlow.input.slice(0, -1);
+      updatePinDots();
+    }
+
+    function updatePinDots() {
+      const dots = document.querySelectorAll('#pin-dots > div');
+      dots.forEach((dot, idx) => {
+        if (idx < pinFlow.input.length) {
+          dot.className = 'w-4 h-4 rounded-full bg-[#2563EB] border-2 border-[#2563EB] scale-110 transition';
+        } else {
+          dot.className = 'w-4 h-4 rounded-full border-2 border-slate-300 transition';
+        }
+      });
+    }
+
+    function processPinSubmit() {
+      if (pinFlow.mode === 'verify') {
+        if (pinFlow.input === state.pin) {
+          closePinModal();
+          if (pinFlow.onSuccess) pinFlow.onSuccess();
+        } else {
+          playErrorBuzz();
+          document.getElementById('pin-error-msg').textContent = 'PIN 번호가 일치하지 않습니다.';
+          pinFlow.input = '';
+          updatePinDots();
+        }
+      } else if (pinFlow.mode === 'setup1') {
+        pinFlow.firstPin = pinFlow.input;
+        pinFlow.input = '';
+        pinFlow.mode = 'setup2';
+        document.getElementById('pin-modal-title').textContent = 'PIN 번호 확인';
+        document.getElementById('pin-modal-subtitle').textContent = '확인을 위해 한 번 더 입력해 주세요.';
+        updatePinDots();
+      } else if (pinFlow.mode === 'setup2') {
+        if (pinFlow.input === pinFlow.firstPin) {
+          state.pin = pinFlow.input;
+          saveData();
+          closePinModal();
+          showToast('관리자 PIN이 설정되었습니다.');
+          if (pinFlow.onSuccess) pinFlow.onSuccess();
+        } else {
+          playErrorBuzz();
+          pinFlow.mode = 'setup1';
+          pinFlow.input = '';
+          pinFlow.firstPin = '';
+          document.getElementById('pin-modal-title').textContent = '초기 관리자 PIN 설정';
+          document.getElementById('pin-modal-subtitle').textContent = '4자리 숫자를 다시 설정해 주세요.';
+          document.getElementById('pin-error-msg').textContent = 'PIN이 일치하지 않아 처음부터 다시 입력합니다.';
+          updatePinDots();
+        }
+      }
+    }
+
+    /* ==========================================================================
+       13. ADMIN DASHBOARD (/admin)
+       ========================================================================== */
+    function openAdminDashboard(tab = 'snacks') {
+      setAdminTab(tab);
+      showScreen('screen-admin');
+    }
+
+    function closeAdminDashboard() {
+      renderSimulatorButtons();
+      showScreen('screen-scan');
+    }
+
+    function setAdminTab(tab) {
+      state.adminTab = tab;
+      ['snacks', 'students', 'settings'].forEach(t => {
+        const btn = document.getElementById(`admin-tab-${t}`);
+        const panel = document.getElementById(`admin-panel-${t}`);
+        const active = t === tab;
+        btn.className = active
+          ? 'py-2 rounded-[9px] text-xs font-extrabold bg-white text-[#2563EB] shadow-sm transition'
+          : 'py-2 rounded-[9px] text-xs font-bold text-[#64748B] hover:text-[#0F172A] transition';
+        panel.classList.toggle('hidden', !active);
+      });
+
+      if (tab === 'snacks') renderAdminSnacksList();
+      if (tab === 'students') {
+        renderAdminGradeGrid();
+        renderAdminStudentsList();
+      }
+    }
+
+    /* ---------- Admin: Snacks Management (1-unit step) ---------- */
+    function renderAdminSnacksList() {
+      const container = document.getElementById('admin-snacks-list');
+      if (state.snacks.length === 0) {
+        container.innerHTML = `<div class="text-center py-12 text-sm text-[#64748B]">등록된 간식이 없습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = state.snacks.map(s => `
+        <div class="bg-white border border-slate-200/80 rounded-[16px] p-3.5 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-11 h-11 rounded-[12px] bg-slate-50 border border-slate-100 flex items-center justify-center text-2xl overflow-hidden shrink-0">
+              ${s.thumbnail ? `<img src="${s.thumbnail}" class="w-full h-full object-cover" alt="" />` : (s.emoji || '🍪')}
+            </div>
+            <div class="min-w-0">
+              <p class="text-sm font-extrabold text-[#0F172A] truncate">${escapeHtml(s.name)}</p>
+              <p class="text-xs font-extrabold text-[#2563EB] mt-0.5">${s.price.toLocaleString()}P</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="openSnackFormModal('${s.id}')" class="px-2.5 py-1.5 rounded-[9px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">수정</button>
+            <button onclick="confirmDeleteSnack('${s.id}')" class="px-2.5 py-1.5 rounded-[9px] bg-red-50 hover:bg-red-100 text-[#DC2626] text-xs font-bold transition">삭제</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openSnackFormModal(snackId = null, prefillUnknown = null) {
+      state.editingSnackId = snackId;
+      const existing = snackId ? state.snacks.find(s => s.id === snackId) : null;
+
+      document.getElementById('snack-form-title').textContent = existing ? '간식 수정' : '새 간식 등록';
+      document.getElementById('snack-input-name').value = existing ? existing.name : (prefillUnknown?.detectedName || '');
+      document.getElementById('snack-input-keywords').value = existing ? (existing.keywords || '') : '';
+      document.getElementById('snack-input-price').value = existing ? existing.price : 5;
+
+      state.selectedSnackEmoji = existing ? (existing.emoji || '🍪') : '🍪';
+      state.snackFormThumbnail = existing ? (existing.thumbnail || null) : (prefillUnknown?.thumbnail || null);
+
+      renderSnackFormThumb();
+      renderSnackEmojiPicker();
+      document.getElementById('modal-snack-form').classList.remove('hidden');
+    }
+
+    function closeSnackFormModal() {
+      document.getElementById('modal-snack-form').classList.add('hidden');
+    }
+
+    function renderSnackFormThumb() {
+      const el = document.getElementById('snack-form-thumb-preview');
+      if (state.snackFormThumbnail) {
+        el.innerHTML = `<img src="${state.snackFormThumbnail}" class="w-full h-full object-cover" alt="" />`;
+      } else {
+        el.textContent = state.selectedSnackEmoji;
+      }
+    }
+
+    function renderSnackEmojiPicker() {
+      const container = document.getElementById('snack-emoji-picker');
+      container.innerHTML = EMOJI_OPTIONS.map(em => {
+        const active = em === state.selectedSnackEmoji;
+        return `
+          <button type="button" onclick="selectSnackEmoji('${em}')" class="w-9 h-9 rounded-[10px] text-lg flex items-center justify-center border transition ${active ? 'bg-blue-50 border-[#2563EB] scale-105' : 'bg-slate-50 border-slate-200'}">
+            ${em}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectSnackEmoji(em) {
+      state.selectedSnackEmoji = em;
+      state.snackFormThumbnail = null;
+      renderSnackFormThumb();
+      renderSnackEmojiPicker();
+    }
+
+    function handleAdminSnackPhotoAI(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const labelEl = document.getElementById('btn-admin-ai-label');
+      labelEl.textContent = 'AI 분석 중...';
+
+      resizeImageFile(file, 512, async (dataUrl, base64, mimeType) => {
+        state.snackFormThumbnail = dataUrl;
+        renderSnackFormThumb();
+
+        const payload = {
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: '이 사진 속 과자/간식의 한국어 이름과 시각적 특징 키워드(브랜드, 봉지 색깔, 맛 등 쉼표로 구분)를 JSON으로 알려주세요.' },
+              { inlineData: { mimeType, data: base64 } }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                snackName: { type: 'STRING' },
+                keywords: { type: 'STRING' }
+              },
+              required: ['snackName', 'keywords']
+            }
+          }
+        };
+
+        try {
+          const res = await callGeminiWithRetry(payload);
+          if (res.snackName) document.getElementById('snack-input-name').value = res.snackName;
+          if (res.keywords) document.getElementById('snack-input-keywords').value = res.keywords;
+          showToast('AI가 과자 정보를 자동 입력했습니다.');
+        } catch (e) {
+          showToast('AI 자동 입력에 실패했습니다. 직접 입력해 주세요.');
+        } finally {
+          labelEl.textContent = '📸 사진으로 과자 이름 자동 입력 (AI)';
+        }
+      });
+    }
+
+    function saveSnackForm() {
+      const name = document.getElementById('snack-input-name').value.trim();
+      const keywords = document.getElementById('snack-input-keywords').value.trim();
+      const price = parseInt(document.getElementById('snack-input-price').value, 10);
+
+      if (!name) {
+        showToast('간식 이름을 입력해 주세요.');
+        return;
+      }
+      if (isNaN(price) || price < 1) {
+        showToast('포인트는 1P 이상 입력해 주세요.');
+        return;
+      }
+
+      if (state.editingSnackId) {
+        const target = state.snacks.find(s => s.id === state.editingSnackId);
+        if (target) {
+          target.name = name;
+          target.keywords = keywords;
+          target.price = price;
+          target.emoji = state.selectedSnackEmoji;
+          target.thumbnail = state.snackFormThumbnail;
+        }
+        showToast('간식 정보가 수정되었습니다.');
+      } else {
+        state.snacks.push({
+          id: 'snack-' + Date.now(),
+          name,
+          keywords,
+          price,
+          emoji: state.selectedSnackEmoji,
+          thumbnail: state.snackFormThumbnail
+        });
+        showToast('새 간식이 등록되었습니다.');
+      }
+
+      saveData();
+      closeSnackFormModal();
+      renderAdminSnacksList();
+      renderSimulatorButtons();
+    }
+
+    function confirmDeleteSnack(snackId) {
+      const target = state.snacks.find(s => s.id === snackId);
+      if (!target) return;
+      openConfirmModal('간식 삭제', `"${target.name}" 간식을 삭제하시겠습니까?`, () => {
+        state.snacks = state.snacks.filter(s => s.id !== snackId);
+        saveData();
+        renderAdminSnacksList();
+        renderSimulatorButtons();
+        showToast('간식이 삭제되었습니다.');
+      });
+    }
+
+    /* ---------- Admin: Students & Points Management (+3P / -1P) ---------- */
+    function renderAdminGradeGrid() {
+      const container = document.getElementById('admin-grade-grid');
+      container.innerHTML = GRADES.map(g => {
+        const active = g === state.adminGrade;
+        return `
+          <button onclick="selectAdminGrade('${g}')" class="py-1.5 rounded-[8px] text-xs font-extrabold transition ${active ? 'bg-[#2563EB] text-white shadow-sm' : 'text-[#64748B] hover:bg-slate-100'}">
+            ${g}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectAdminGrade(grade) {
+      state.adminGrade = grade;
+      renderAdminGradeGrid();
+      renderAdminStudentsList();
+    }
+
+    function renderAdminStudentsList() {
+      const container = document.getElementById('admin-students-list');
+      const list = state.students.filter(s => s.grade === state.adminGrade);
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="text-center py-12 text-sm text-[#64748B]">등록된 학생이 없습니다.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(st => `
+        <div class="bg-white border border-slate-200/80 rounded-[16px] p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <p class="text-[15px] font-extrabold text-[#0F172A]">${escapeHtml(st.name)}</p>
+              <p class="text-[14px] font-extrabold text-[#16A34A]">${st.points.toLocaleString()}P</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button onclick="openStudentFormModal('${st.id}')" class="px-2.5 py-1.5 rounded-[9px] bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition">직접 수정</button>
+              <button onclick="confirmDeleteStudent('${st.id}')" class="px-2.5 py-1.5 rounded-[9px] bg-red-50 hover:bg-red-100 text-[#DC2626] text-xs font-bold transition">삭제</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="adjustStudentPoints('${st.id}', 3)" class="py-2 rounded-[10px] bg-green-50 hover:bg-green-100 active:scale-[0.98] text-[#16A34A] border border-green-200 text-xs font-extrabold transition">
+              +3P 적립
+            </button>
+            <button onclick="adjustStudentPoints('${st.id}', -1)" class="py-2 rounded-[10px] bg-red-50 hover:bg-red-100 active:scale-[0.98] text-[#DC2626] border border-red-200 text-xs font-extrabold transition">
+              -1P 차감
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function adjustStudentPoints(studentId, delta) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      st.points = Math.max(0, st.points + delta);
+      saveData();
+      renderAdminStudentsList();
+      showToast(`${st.name} 학생 ${delta > 0 ? `+${delta}P 적립` : `${delta}P 차감`} (현재 ${st.points}P)`);
+    }
+
+    function openStudentFormModal(studentId = null) {
+      state.editingStudentId = studentId;
+      const existing = studentId ? state.students.find(s => s.id === studentId) : null;
+
+      const gradeSelect = document.getElementById('student-input-grade');
+      gradeSelect.innerHTML = GRADES.map(g => `<option value="${g}">${g}</option>`).join('');
+
+      document.getElementById('student-form-title').textContent = existing ? '학생 정보 · 포인트 수정' : '학생 추가';
+      document.getElementById('student-input-name').value = existing ? existing.name : '';
+      gradeSelect.value = existing ? existing.grade : state.adminGrade;
+      document.getElementById('student-input-points').value = existing ? existing.points : 10;
+
+      document.getElementById('modal-student-form').classList.remove('hidden');
+    }
+
+    function closeStudentFormModal() {
+      document.getElementById('modal-student-form').classList.add('hidden');
+    }
+
+    function saveStudentForm() {
+      const name = document.getElementById('student-input-name').value.trim();
+      const grade = document.getElementById('student-input-grade').value;
+      const points = parseInt(document.getElementById('student-input-points').value, 10);
+
+      if (!name) {
+        showToast('학생 이름을 입력해 주세요.');
+        return;
+      }
+      if (isNaN(points) || points < 0) {
+        showToast('포인트는 0P 이상 입력해 주세요.');
+        return;
+      }
+
+      if (state.editingStudentId) {
+        const target = state.students.find(s => s.id === state.editingStudentId);
+        if (target) {
+          target.name = name;
+          target.grade = grade;
+          target.points = points;
+        }
+        showToast('학생 정보가 수정되었습니다.');
+      } else {
+        state.students.push({
+          id: 'st-' + Date.now(),
+          name,
+          grade,
+          points
+        });
+        showToast('새 학생이 추가되었습니다.');
+      }
+
+      state.adminGrade = grade;
+      saveData();
+      closeStudentFormModal();
+      renderAdminGradeGrid();
+      renderAdminStudentsList();
+    }
+
+    function confirmDeleteStudent(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st) return;
+      openConfirmModal('학생 삭제', `"${st.name}" 학생을 삭제하시겠습니까?`, () => {
+        state.students = state.students.filter(s => s.id !== studentId);
+        saveData();
+        renderAdminStudentsList();
+        showToast('학생이 삭제되었습니다.');
+      });
+    }
+
+    /* ---------- Admin: PIN Change & Backup ---------- */
+    function handleChangePin() {
+      const oldPin = document.getElementById('input-old-pin').value.trim();
+      const newPin = document.getElementById('input-new-pin').value.trim();
+
+      if (oldPin !== state.pin) {
+        showToast('현재 PIN 번호가 일치하지 않습니다.');
+        return;
+      }
+      if (!/^\d{4}$/.test(newPin)) {
+        showToast('새 PIN은 4자리 숫자로 입력해 주세요.');
+        return;
+      }
+
+      state.pin = newPin;
+      saveData();
+      document.getElementById('input-old-pin').value = '';
+      document.getElementById('input-new-pin').value = '';
+      showToast('관리자 PIN이 변경되었습니다.');
+    }
+
+    function exportJsonBackup() {
+      const dataStr = JSON.stringify({
+        snacks: state.snacks,
+        students: state.students,
+        transactions: state.transactions,
+        pin: state.pin
+      }, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `snackpoint-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON 백업 파일이 저장되었습니다.');
+    }
+
+    function importJsonBackup(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!Array.isArray(parsed.snacks) || !Array.isArray(parsed.students)) {
+            throw new Error('Invalid format');
+          }
+          state.snacks = parsed.snacks;
+          state.students = parsed.students;
+          state.transactions = Array.isArray(parsed.transactions) ? parsed.transactions : [];
+          if (parsed.pin) state.pin = parsed.pin;
+          saveData();
+          renderAdminSnacksList();
+          renderAdminStudentsList();
+          renderSimulatorButtons();
+          showToast('백업 데이터가 복원되었습니다.');
+        } catch (err) {
+          showToast('올바른 백업 파일이 아닙니다.');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function confirmResetSampleData() {
+      openConfirmModal(
+        '샘플 데이터 초기화',
+        '모든 간식, 학생, 거래 내역을 1단위 기본 샘플 데이터로 초기화하시겠습니까?',
+        () => {
+          state.snacks = [...DEFAULT_SNACKS];
+          state.students = [...DEFAULT_STUDENTS];
+          state.transactions = [];
+          saveData();
+          renderAdminSnacksList();
+          renderAdminStudentsList();
+          renderSimulatorButtons();
+          showToast('샘플 데이터로 초기화되었습니다.');
+        }
+      );
+    }
+
+    /* ==========================================================================
+       14. UTILITIES (STEPPER, CONFIRM MODAL, TOAST, FORMATTERS)
+       ========================================================================== */
+    function stepInput(inputId, delta, minVal) {
+      const el = document.getElementById(inputId);
+      const current = parseInt(el.value, 10);
+      const base = isNaN(current) ? minVal : current;
+      el.value = Math.max(minVal, base + delta);
+    }
+
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const okBtn = document.getElementById('confirm-ok-btn');
+      okBtn.onclick = () => {
+        closeConfirmModal();
+        onConfirm();
+      };
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('modal-confirm').classList.add('hidden');
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function formatTime(isoStr) {
+      const d = new Date(isoStr);
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const mi = String(d.getMinutes()).padStart(2, '0');
+      return `${mm}/${dd} ${hh}:${mi}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    /* ==========================================================================
+       15. INITIALIZATION
+       ========================================================================== */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      setScanMode('single');
+      renderSimulatorButtons();
+      startCamera();
+    });
+  </script>
+</body>
+</html>
