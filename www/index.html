@@ -176,7 +176,7 @@
       position: absolute;
       inset: 0;
       z-index: 6;
-      background: rgba(15, 23, 42, 0.72);
+      background: rgba(15, 23, 42, 0.78);
       color: #fff;
       display: flex;
       flex-direction: column;
@@ -185,6 +185,8 @@
       gap: 12px;
       font-weight: 700;
       font-size: 15px;
+      padding: 20px;
+      text-align: center;
     }
 
     .spinner {
@@ -197,6 +199,18 @@
     }
 
     @keyframes spin { to { transform: rotate(360deg); } }
+
+    .cancel-scan-btn {
+      margin-top: 6px;
+      padding: 8px 18px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.4);
+      background: rgba(255,255,255,0.15);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
 
     /* Banners */
     .banner {
@@ -539,7 +553,8 @@
         </div>
         <div id="ai-loading" class="loading-overlay hidden">
           <div class="spinner"></div>
-          <div>AI가 간식을 인식하고 있습니다...</div>
+          <div id="ai-loading-text">AI가 간식을 인식하고 있습니다...</div>
+          <button type="button" class="cancel-scan-btn" onclick="cancelAnalysis(event)">취소</button>
         </div>
       </div>
 
@@ -844,6 +859,7 @@
     let countdownTimer = null;
     let videoStream = null;
     let isAnalyzing = false;
+    let currentAbortController = null;
 
     let pinBuffer = '';
     let pinActionCallback = null;
@@ -1000,19 +1016,30 @@
       document.getElementById('scan-alert-banner').classList.add('hidden');
     }
 
+    function cancelAnalysis(event) {
+      if (event) event.stopPropagation();
+      if (currentAbortController) {
+        currentAbortController.abort();
+        currentAbortController = null;
+      }
+      isAnalyzing = false;
+      document.getElementById('ai-loading').classList.add('hidden');
+      document.getElementById('captured-preview').classList.add('hidden');
+    }
+
     function onViewfinderClick() {
       if (isAnalyzing) return;
       hideScanAlert();
 
       const video = document.getElementById('camera-video');
-      if (videoStream && video.readyState >= 2) {
+      if (videoStream && video.readyState >= 2 && video.videoWidth > 0) {
         const canvas = document.createElement('canvas');
-        const scale = Math.min(1, 640 / (video.videoWidth || 640));
-        canvas.width = (video.videoWidth || 640) * scale;
-        canvas.height = (video.videoHeight || 480) * scale;
+        const scale = Math.min(1, 480 / video.videoWidth);
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
         const ctx = canvas.getContext('2d');
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
         const preview = document.getElementById('captured-preview');
         preview.src = dataUrl;
         preview.classList.remove('hidden');
@@ -1025,16 +1052,28 @@
     function handleFallbackFile(event) {
       const file = event.target.files[0];
       if (!file) return;
+      isAnalyzing = true;
+      document.getElementById('ai-loading-text').textContent = '사진 압축 중...';
+      document.getElementById('ai-loading').classList.remove('hidden');
+
       const reader = new FileReader();
+      reader.onerror = function() {
+        cancelAnalysis();
+        showScanAlert('error', '<div>❌ 사진 파일을 읽지 못했습니다.</div>');
+      };
       reader.onload = function(e) {
         const img = new Image();
+        img.onerror = function() {
+          cancelAnalysis();
+          showScanAlert('error', '<div>❌ 이미지 변환에 실패했습니다.</div>');
+        };
         img.onload = function() {
           const canvas = document.createElement('canvas');
-          const scale = Math.min(1, 640 / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
+          const scale = Math.min(1, 480 / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.65);
           const preview = document.getElementById('captured-preview');
           preview.src = dataUrl;
           preview.classList.remove('hidden');
@@ -1046,7 +1085,7 @@
       event.target.value = '';
     }
 
-    async function callGeminiAPI(promptText, base64Image, overrideKey) {
+    async function callGeminiAPI(promptText, base64Image, overrideKey, onStatus) {
       const key = (overrideKey !== undefined ? overrideKey : getApiKey()).trim();
       if (!key) {
         throw new Error('Gemini API 키가 입력되지 않았습니다. 우측 상단 톱니바퀴에서 API 키를 저장해주세요.');
@@ -1061,21 +1100,48 @@
         parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Image } });
       }
 
+      const generationConfig = { temperature: 0.1 };
+      if (base64Image) {
+        generationConfig.responseMimeType = 'application/json';
+      }
+
       let lastErr = '';
       for (const model of models) {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ parts }],
-            generationConfig: { temperature: 0.2 }
-          })
-        });
+        if (onStatus) onStatus('AI 서버로 전송 및 분석 중... (최대 15초)');
+
+        const controller = new AbortController();
+        currentAbortController = controller;
+        const timeoutId = setTimeout(() => controller.abort(), 15000);
+
+        let res;
+        try {
+          res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig
+            })
+          });
+        } catch (fetchErr) {
+          clearTimeout(timeoutId);
+          currentAbortController = null;
+          if (fetchErr && fetchErr.name === 'AbortError') {
+            throw new Error('응답 시간이 초과되었습니다(15초). Wi-Fi 연결을 확인하거나 다시 촬영해주세요.');
+          }
+          throw new Error(`네트워크 전송 오류: ${fetchErr.message || '서버에 연결할 수 없습니다.'}`);
+        }
+        clearTimeout(timeoutId);
+        currentAbortController = null;
 
         if (res.ok) {
           const data = await res.json();
           const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (!text) {
+            throw new Error('AI 응답이 비어 있습니다. 다시 촬영해주세요.');
+          }
           return text;
         }
 
@@ -1086,7 +1152,7 @@
           continue;
         }
         if (res.status === 400 || res.status === 403) {
-          throw new Error(`API 키 인증 오류 (${res.status}): 입력한 Gemini API 키가 올바른지 확인해주세요.`);
+          throw new Error(`API 키 인증 오류 (${res.status}): ${apiMsg}`);
         }
         if (res.status === 429) {
           throw new Error('API 무료 호출 한도를 잠시 초과했습니다. 1분 후 다시 시도해주세요.');
@@ -1098,7 +1164,10 @@
 
     async function analyzeSnackImage(base64Image) {
       isAnalyzing = true;
-      document.getElementById('ai-loading').classList.remove('hidden');
+      const loadingEl = document.getElementById('ai-loading');
+      const loadingText = document.getElementById('ai-loading-text');
+      loadingText.textContent = 'AI 서버로 전송 중...';
+      loadingEl.classList.remove('hidden');
 
       try {
         const snackCatalog = state.snacks.map(s => `- id: "${s.id}", name: "${s.name}", keywords: "${s.keywords || ''}"`).join('\n');
@@ -1106,10 +1175,12 @@
 등록된 간식 목록:
 ${snackCatalog || '(없음)'}
 
-반드시 아래 JSON 형식으로만 응답하세요 (마크다운 코드블록 없이 순수 JSON만 출력):
+반드시 아래 JSON 형식으로만 응답하세요:
 {"matchedId": "일치하는 id 또는 null", "guessedName": "사진 속 과자 이름(한국어)"}`;
 
-        const rawText = await callGeminiAPI(prompt, base64Image);
+        const rawText = await callGeminiAPI(prompt, base64Image, undefined, (msg) => {
+          loadingText.textContent = msg;
+        });
         const cleaned = rawText.replace(/```json|```/gi, '').trim();
         const parsed = JSON.parse(cleaned);
 
@@ -1135,7 +1206,7 @@ ${snackCatalog || '(없음)'}
         showScanAlert('error', `<div>❌ ${escapeHtml(err.message || 'AI 분석 중 오류가 발생했습니다.')}</div>`);
       } finally {
         isAnalyzing = false;
-        document.getElementById('ai-loading').classList.add('hidden');
+        loadingEl.classList.add('hidden');
       }
     }
 
@@ -1483,11 +1554,11 @@ ${snackCatalog || '(없음)'}
         const img = new Image();
         img.onload = async function() {
           const canvas = document.createElement('canvas');
-          const scale = Math.min(1, 640 / img.width);
-          canvas.width = img.width * scale;
-          canvas.height = img.height * scale;
+          const scale = Math.min(1, 480 / img.width);
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
           canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-          const base64 = canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+          const base64 = canvas.toDataURL('image/jpeg', 0.65).split(',')[1];
           try {
             document.getElementById('snack-name-input').value = 'AI 분석 중...';
             const resText = await callGeminiAPI(
