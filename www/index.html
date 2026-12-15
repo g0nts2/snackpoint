@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Snackpoint - AI 간식 포인트 결제</title>
+  <title>BPM Market - AI 간식 포인트 결제</title>
   <style>
     :root {
       --bg: #F8FAFC;
@@ -456,12 +456,26 @@
     .btn:active { transform: scale(0.99); }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-secondary { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-sky { background: #38BDF8; color: #082F49; border: 1px solid #0EA5E9; }
+    .btn-yellow { background: #FACC15; color: #422006; border: 1px solid #EAB308; }
     .btn-warning { background: var(--warning); color: #fff; }
     .btn-danger { background: var(--error); color: #fff; }
     .btn-sm { padding: 8px 12px; font-size: 13px; border-radius: 10px; width: auto; white-space: nowrap; flex-shrink: 0; }
     .btn-my-points { font-size: 17px; }
 
     .btn-stack { display: flex; flex-direction: column; gap: 10px; }
+
+    .bulk-action-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .bulk-action-grid .btn {
+      padding: 11px 10px;
+      font-size: 13px;
+    }
 
     /* Multi Cart */
     .cart-summary {
@@ -706,7 +720,7 @@
       <div class="header">
         <div class="brand">
           <div class="brand-icon">★</div>
-          <div class="brand-title">Snackpoint</div>
+          <div class="brand-title">BPM Market</div>
         </div>
         <div class="header-actions">
           <!-- 카메라 리셋(끄고 다시 켜기) 버튼 -->
@@ -906,7 +920,11 @@
       <!-- Admin Tab 2: Students -->
       <div id="admin-panel-students" class="hidden">
         <div class="grade-grid" id="admin-grade-grid"></div>
-        <button class="btn btn-primary" style="margin-bottom:12px;" onclick="openStudentModal()">+ 학생 추가</button>
+        <button class="btn btn-primary" style="margin-bottom:8px;" onclick="openStudentModal()">+ 학생 추가</button>
+        <div class="bulk-action-grid">
+          <button type="button" class="btn btn-success" onclick="confirmAddPointsAllStudents(3)">전 학생 +3P</button>
+          <button type="button" class="btn btn-warning" onclick="confirmUpgradeAllGrades()">🎓 학년 UP</button>
+        </div>
         <div id="admin-student-list"></div>
       </div>
 
@@ -1047,6 +1065,18 @@
     </div>
   </div>
 
+  <!-- CONFIRM MODAL (일괄 적립 / 학년 UP 확인) -->
+  <div id="confirm-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="font-size:17px; font-weight:800; margin-bottom:8px;" id="confirm-modal-title">확인</div>
+      <div style="font-size:14px; color:var(--muted); line-height:1.55; white-space:pre-line;" id="confirm-modal-message"></div>
+      <div style="display:flex; gap:8px; margin-top:16px;">
+        <button type="button" class="btn btn-secondary" onclick="closeConfirmModal()">취소</button>
+        <button type="button" class="btn btn-primary" id="confirm-modal-ok-btn" onclick="executeConfirmAction()">확인</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     /* ==========================================================================
        상수 및 초기 데이터
@@ -1111,6 +1141,8 @@
     let isCameraStarting = false;
     let isAnalyzing = false;
     let currentAbortController = null;
+    let analysisTimeoutId = null;
+    let isAnalysisTimedOut = false;
     let userCancelled = false;
     let lastUsedModel = '';
 
@@ -1120,6 +1152,7 @@
 
     let editingSnackId = null;
     let editingStudentId = null;
+    let confirmModalCallback = null;
 
     /* ==========================================================================
        로컬 스토리지 및 설정 유틸
@@ -1483,6 +1516,11 @@
     function cancelAnalysis(event) {
       if (event) event.stopPropagation();
       userCancelled = true;
+      isAnalysisTimedOut = false;
+      if (analysisTimeoutId) {
+        clearTimeout(analysisTimeoutId);
+        analysisTimeoutId = null;
+      }
       if (currentAbortController) {
         currentAbortController.abort();
         currentAbortController = null;
@@ -1558,7 +1596,7 @@
     }
 
     function extractJsonFromText(rawText) {
-      const cleaned = rawText.replace(/```json|```/gi, '').trim();
+      const cleaned = rawText.replace(/\u0060\u0060\u0060(?:json)?/gi, '').trim();
       try {
         return JSON.parse(cleaned);
       } catch (e) {
@@ -1568,7 +1606,7 @@
       }
     }
 
-    async function callGeminiAPI(promptText, base64Image, overrideKey, onStatus) {
+    async function callGeminiAPI(promptText, base64Image, overrideKey, onStatus, totalTimeoutMs) {
       const key = (overrideKey !== undefined ? overrideKey : getApiKey()).trim();
       if (!key) {
         throw new Error('Gemini API 키가 입력되지 않았습니다. 우측 상단 톱니바퀴에서 API 키를 저장해주세요.');
@@ -1578,6 +1616,8 @@
       }
 
       userCancelled = false;
+      isAnalysisTimedOut = false;
+
       const parts = [{ text: promptText }];
       if (base64Image) {
         parts.push({ inlineData: { mimeType: 'image/jpeg', data: base64Image } });
@@ -1588,81 +1628,126 @@
         : { maxOutputTokens: 16 };
 
       const models = getTargetModels();
+      const overallLimit = totalTimeoutMs || 12000;
+      const deadline = Date.now() + overallLimit;
       let lastErr = '';
 
-      for (let i = 0; i < models.length; i++) {
-        if (userCancelled) throw new Error('사용자가 인식을 취소했습니다.');
-
-        const model = models[i];
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
-
-        if (onStatus) {
-          onStatus(i === 0 ? `연결 확인 중... (${model})` : `대체 모델 확인 중... (${model})`);
-        }
-
-        const controller = new AbortController();
-        currentAbortController = controller;
-        const timeoutId = setTimeout(() => controller.abort(), 9000);
-
-        let res;
-        try {
-          res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              contents: [{ parts }],
-              generationConfig
-            })
-          });
-        } catch (fetchErr) {
-          clearTimeout(timeoutId);
-          currentAbortController = null;
-          if (userCancelled) throw new Error('사용자가 인식을 취소했습니다.');
-          if (fetchErr && fetchErr.name === 'AbortError') {
-            lastErr = `${model} 응답 시간 초과(9초)`;
-            continue;
-          }
-          throw new Error(`네트워크 오류: ${fetchErr.message || '서버에 연결할 수 없습니다.'}`);
-        }
-        clearTimeout(timeoutId);
-        currentAbortController = null;
-
-        if (res.ok) {
-          const data = await res.json();
-          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          if (!text) {
-            lastErr = `${model} 빈 응답`;
-            continue;
-          }
-          lastUsedModel = model;
-          return text;
-        }
-
-        const errBody = await res.json().catch(() => ({}));
-        const apiMsg = errBody?.error?.message || `HTTP ${res.status}`;
-
-        if (res.status === 400 || res.status === 403) {
-          throw new Error(`API 키 오류 (${res.status}): ${apiMsg}`);
-        }
-
-        if (res.status === 404 || res.status === 429 || res.status === 503 || res.status === 500) {
-          lastErr = `${model} (${res.status})`;
-          continue;
-        }
-
-        throw new Error(`서버 오류 (${res.status}): ${apiMsg}`);
+      if (analysisTimeoutId) {
+        clearTimeout(analysisTimeoutId);
+        analysisTimeoutId = null;
       }
 
-      throw new Error(`모든 고속 모델이 일시적으로 혼잡합니다. 잠시 후 다시 촬영해주세요. (${lastErr})`);
+      // 전체 제한 시간(카메라 인식 시 5초) 초과 시 즉시 중단
+      if (totalTimeoutMs) {
+        analysisTimeoutId = setTimeout(() => {
+          isAnalysisTimedOut = true;
+          if (currentAbortController) {
+            currentAbortController.abort();
+            currentAbortController = null;
+          }
+        }, totalTimeoutMs);
+      }
+
+      try {
+        for (let i = 0; i < models.length; i++) {
+          if (userCancelled) throw new Error('사용자가 인식을 취소했습니다.');
+          if (isAnalysisTimedOut) throw new Error('TIMEOUT_5S');
+
+          const remainingMs = deadline - Date.now();
+          if (remainingMs <= 150) {
+            isAnalysisTimedOut = true;
+            throw new Error('TIMEOUT_5S');
+          }
+
+          const model = models[i];
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+
+          if (onStatus) {
+            onStatus('AI 인식 중...');
+          }
+
+          const controller = new AbortController();
+          currentAbortController = controller;
+          const perAttemptTimeout = Math.min(remainingMs, 9000);
+          const attemptTimer = setTimeout(() => controller.abort(), perAttemptTimeout);
+
+          let res;
+          try {
+            res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: controller.signal,
+              body: JSON.stringify({
+                contents: [{ parts }],
+                generationConfig
+              })
+            });
+          } catch (fetchErr) {
+            clearTimeout(attemptTimer);
+            currentAbortController = null;
+            if (userCancelled) throw new Error('사용자가 인식을 취소했습니다.');
+            if (isAnalysisTimedOut || (totalTimeoutMs && Date.now() >= deadline)) {
+              isAnalysisTimedOut = true;
+              throw new Error('TIMEOUT_5S');
+            }
+            if (fetchErr && fetchErr.name === 'AbortError') {
+              lastErr = `${model} 응답 시간 초과`;
+              continue;
+            }
+            throw new Error(`네트워크 오류: ${fetchErr.message || '서버에 연결할 수 없습니다.'}`);
+          }
+
+          clearTimeout(attemptTimer);
+          currentAbortController = null;
+
+          if (res.ok) {
+            const data = await res.json();
+            const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            if (!text) {
+              lastErr = `${model} 빈 응답`;
+              continue;
+            }
+            lastUsedModel = model;
+            return text;
+          }
+
+          const errBody = await res.json().catch(() => ({}));
+          const apiMsg = errBody?.error?.message || `HTTP ${res.status}`;
+
+          if (res.status === 400 || res.status === 403) {
+            throw new Error(`API 키 오류 (${res.status}): ${apiMsg}`);
+          }
+
+          if (res.status === 404 || res.status === 429 || res.status === 503 || res.status === 500) {
+            lastErr = `${model} (${res.status})`;
+            continue;
+          }
+
+          throw new Error(`서버 오류 (${res.status}): ${apiMsg}`);
+        }
+
+        if (isAnalysisTimedOut) throw new Error('TIMEOUT_5S');
+        throw new Error(`모든 고속 모델이 일시적으로 혼잡합니다. 잠시 후 다시 촬영해주세요. (${lastErr})`);
+      } finally {
+        if (analysisTimeoutId) {
+          clearTimeout(analysisTimeoutId);
+          analysisTimeoutId = null;
+        }
+        currentAbortController = null;
+      }
     }
 
     async function analyzeSnackImage(base64Image) {
       isAnalyzing = true;
       userCancelled = false;
-      document.getElementById('camera-shutter-btn').disabled = true;
+      isAnalysisTimedOut = false;
+
+      const shutterBtn = document.getElementById('camera-shutter-btn');
       const loadingEl = document.getElementById('ai-loading');
       const loadingText = document.getElementById('ai-loading-text');
+      const previewEl = document.getElementById('captured-preview');
+
+      if (shutterBtn) shutterBtn.disabled = true;
       loadingText.textContent = 'AI 인식 중...';
       loadingEl.classList.remove('hidden');
 
@@ -1672,10 +1757,17 @@
 목록: ${snackCatalog || '없음'}
 형식: {"matchedId":"id 또는 null","guessedName":"과자명"}`;
 
-        const rawText = await callGeminiAPI(prompt, base64Image);
+        // 5초 제한 시간 적용
+        const rawText = await callGeminiAPI(
+          prompt,
+          base64Image,
+          undefined,
+          () => { loadingText.textContent = 'AI 인식 중...'; },
+          5000
+        );
         const parsed = extractJsonFromText(rawText);
 
-        document.getElementById('captured-preview').classList.add('hidden');
+        previewEl.classList.add('hidden');
 
         if (parsed.matchedId) {
           const found = state.snacks.find(s => s.id === parsed.matchedId);
@@ -1691,13 +1783,22 @@
           <button class="btn btn-warning btn-sm" onclick="openAdminFlow('snacks', '${escapeAttr(guessed)}')">관리자 모드에서 바로 등록</button>
         `);
       } catch (err) {
-        document.getElementById('captured-preview').classList.add('hidden');
+        previewEl.classList.add('hidden');
         if (!userCancelled) {
-          showScanAlert('error', `<div>❌ ${escapeHtml(err.message || 'AI 분석 중 오류가 발생했습니다.')}</div>`);
+          if (isAnalysisTimedOut || (err && err.message === 'TIMEOUT_5S')) {
+            showScanAlert('warning', '<div>⏱️ 다시 찍어주세요.</div>');
+            showToast('다시 찍어주세요.');
+            if (currentScreen === 'scan' && !isCameraLive()) {
+              initCamera();
+            }
+          } else {
+            showScanAlert('error', `<div>❌ ${escapeHtml(err.message || 'AI 분석 중 오류가 발생했습니다.')}</div>`);
+          }
         }
       } finally {
         isAnalyzing = false;
-        document.getElementById('camera-shutter-btn').disabled = false;
+        isAnalysisTimedOut = false;
+        if (shutterBtn) shutterBtn.disabled = false;
         loadingEl.classList.add('hidden');
       }
     }
@@ -1735,13 +1836,14 @@
     }
 
     /* ==========================================================================
-       결제 화면 (학생 선택 및 차감 완료)
+       학생 선택 및 결제 완료
        ========================================================================== */
     function openCheckoutScreen() {
       const totalPts = pendingCheckoutItems.reduce((a, i) => a + i.snack.points * i.qty, 0);
+      const totalQty = pendingCheckoutItems.reduce((a, i) => a + i.qty, 0);
       const title = pendingCheckoutItems.length === 1 && pendingCheckoutItems[0].qty === 1
         ? pendingCheckoutItems[0].snack.name
-        : `${pendingCheckoutItems[0].snack.name} 외 ${pendingCheckoutItems.reduce((a, i) => a + i.qty, 0) - 1}개`;
+        : `${pendingCheckoutItems[0].snack.name} 외 ${totalQty - 1}개`;
 
       document.getElementById('checkout-snack-title').textContent = title;
       document.getElementById('checkout-snack-pts').textContent = totalPts + 'P';
@@ -1954,12 +2056,12 @@
       if (student) student.points += tx.totalPoints;
       tx.status = 'REFUNDED';
       saveState();
-      renderHistoryView();
       showToast('직전 결제가 취소되어 포인트가 환불되었습니다.');
+      renderHistoryView();
     }
 
     /* ==========================================================================
-       관리자 모드 (간식 · 학생 · 설정)
+       관리자 모드 (간식 · 학생/포인트 · 설정)
        ========================================================================== */
     function openAdminFlow(initialTab, prefillSnackName) {
       requirePinThen(() => {
@@ -1985,6 +2087,7 @@
       }
     }
 
+    // 간식 관리
     function renderAdminSnacks() {
       const list = document.getElementById('admin-snack-list');
       list.innerHTML = state.snacks.map(s => `
@@ -2019,7 +2122,10 @@
       const name = document.getElementById('snack-name-input').value.trim();
       const points = Math.max(1, parseInt(document.getElementById('snack-pts-input').value, 10) || 1);
       const keywords = document.getElementById('snack-keywords-input').value.trim();
-      if (!name) return;
+      if (!name) {
+        showToast('간식 이름을 입력해주세요.');
+        return;
+      }
 
       if (editingSnackId) {
         const target = state.snacks.find(s => s.id === editingSnackId);
@@ -2077,6 +2183,7 @@
       event.target.value = '';
     }
 
+    // 학생·포인트 관리
     function selectAdminGrade(g) {
       selectedAdminGrade = g;
       renderAdminStudents();
@@ -2097,8 +2204,8 @@
             <div style="font-size:14px; font-weight:800; color:var(--success);">${st.points}P</div>
           </div>
           <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
-            <button class="btn btn-primary btn-sm" onclick="quickPoint('${st.id}', 3)">+3P 적립</button>
-            <button class="btn btn-secondary btn-sm" onclick="quickPoint('${st.id}', -1)">-1P 차감</button>
+            <button class="btn btn-sky btn-sm" onclick="quickPoint('${st.id}', 1)">+1P 적립</button>
+            <button class="btn btn-yellow btn-sm" onclick="quickPoint('${st.id}', -1)">-1P 차감</button>
             <button class="btn btn-secondary btn-sm" onclick="openStudentModal('${st.id}')">수정</button>
             <button class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">삭제</button>
           </div>
@@ -2114,6 +2221,81 @@
       renderAdminStudents();
     }
 
+    // 커스텀 확인 모달 (전 학생 +3P / 학년 UP)
+    function openConfirmModal(title, message, okLabel, okBtnClass, onConfirm) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-message').textContent = message;
+      const okBtn = document.getElementById('confirm-modal-ok-btn');
+      okBtn.textContent = okLabel || '확인';
+      okBtn.className = 'btn ' + (okBtnClass || 'btn-primary');
+      confirmModalCallback = onConfirm;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+      confirmModalCallback = null;
+    }
+
+    function executeConfirmAction() {
+      const cb = confirmModalCallback;
+      closeConfirmModal();
+      if (cb) cb();
+    }
+
+    function confirmAddPointsAllStudents(delta) {
+      const totalCount = state.students.length;
+      if (totalCount === 0) {
+        showToast('등록된 학생이 없습니다.');
+        return;
+      }
+      openConfirmModal(
+        `전 학생 +${delta}P 일괄 적립`,
+        `등록된 전체 학생 ${totalCount}명 모두에게\n+${delta}P를 지급하시겠습니까?`,
+        `+${delta}P 지급`,
+        'btn-success',
+        () => {
+          state.students.forEach(st => {
+            st.points = Math.max(0, st.points + delta);
+          });
+          saveState();
+          renderAdminStudents();
+          showToast(`전 학생 ${totalCount}명에게 +${delta}P가 지급되었습니다.`);
+        }
+      );
+    }
+
+    function confirmUpgradeAllGrades() {
+      const totalCount = state.students.length;
+      if (totalCount === 0) {
+        showToast('등록된 학생이 없습니다.');
+        return;
+      }
+      const seniorCount = state.students.filter(st => st.grade === '고3').length;
+      const promoteCount = totalCount - seniorCount;
+
+      openConfirmModal(
+        '🎓 전체 학년 UP (진급 처리)',
+        `모든 학생이 1학년씩 올라갑니다.\n• 진급 대상: ${promoteCount}명 (초1→초2 … 고2→고3)\n• 졸업 삭제: 고3 학생 ${seniorCount}명\n\n진행하시겠습니까?`,
+        '학년 UP 실행',
+        'btn-warning',
+        () => {
+          const updated = [];
+          state.students.forEach(st => {
+            const idx = GRADES.indexOf(st.grade);
+            if (idx >= 0 && idx < GRADES.length - 1) {
+              st.grade = GRADES[idx + 1];
+              updated.push(st);
+            }
+          });
+          state.students = updated;
+          saveState();
+          renderAdminStudents();
+          showToast(`학년 UP 완료! (${promoteCount}명 진급, 고3 ${seniorCount}명 삭제)`);
+        }
+      );
+    }
+
     function openStudentModal(id) {
       editingStudentId = id || null;
       const existing = id ? state.students.find(s => s.id === id) : null;
@@ -2123,6 +2305,7 @@
       document.getElementById('student-modal-title').textContent = existing ? '학생 정보·포인트 수정' : '학생 추가';
       document.getElementById('student-name-input').value = existing ? existing.name : '';
       sel.value = existing ? existing.grade : selectedAdminGrade;
+      // 신규 학생은 기본 0포인트로 생성
       document.getElementById('student-pts-input').value = existing ? existing.points : 0;
       document.getElementById('student-modal').classList.remove('hidden');
     }
@@ -2135,7 +2318,10 @@
       const name = document.getElementById('student-name-input').value.trim();
       const grade = document.getElementById('student-grade-select').value;
       const points = Math.max(0, parseInt(document.getElementById('student-pts-input').value, 10) || 0);
-      if (!name) return;
+      if (!name) {
+        showToast('학생 이름을 입력해주세요.');
+        return;
+      }
 
       if (editingStudentId) {
         const st = state.students.find(s => s.id === editingStudentId);
@@ -2159,7 +2345,7 @@
       renderAdminStudents();
     }
 
-    // Settings
+    // 설정 (API · PIN · 백업)
     function toggleKeyVisibility() {
       const input = document.getElementById('gemini-key-input');
       input.type = input.type === 'password' ? 'text' : 'password';
@@ -2184,9 +2370,9 @@
       resBox.textContent = '⏳ 고속 Gemini 모델 연결을 확인하는 중...';
       const startTime = performance.now();
       try {
-        await callGeminiAPI('OK', null, val, (msg) => {
-          resBox.textContent = '⏳ ' + msg;
-        });
+        await callGeminiAPI('OK', null, val, () => {
+          resBox.textContent = '⏳ 고속 Gemini 모델 연결을 확인하는 중...';
+        }, 12000);
         const elapsed = ((performance.now() - startTime) / 1000).toFixed(2);
         resBox.style.color = 'var(--success)';
         resBox.textContent = `✅ 연결 성공! (${lastUsedModel} · ${elapsed}초)`;
@@ -2214,6 +2400,7 @@
       a.href = URL.createObjectURL(blob);
       a.download = `snackpoint-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
+      showToast('백업 파일이 저장되었습니다.');
     }
 
     function importBackupJson(event) {
@@ -2256,10 +2443,12 @@
     /* ==========================================================================
        초기 실행
        ========================================================================== */
-    initSwipeToDismissBanner();
-    updateApiBanner();
-    renderSimulatorChips();
-    initCamera();
+    window.addEventListener('load', () => {
+      updateApiBanner();
+      renderSimulatorChips();
+      initSwipeToDismissBanner();
+      initCamera();
+    });
   </script>
 </body>
 </html>
