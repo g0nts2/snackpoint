@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8" />  
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>BPM Market - AI 간식 포인트 결제</title>
   <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard/dist/web/static/pretendard.css" />
@@ -1385,7 +1385,10 @@
          ========================================================= -->
     <div id="screen-history" class="hidden">
       <div class="header">
-        <div style="font-size:18px; font-weight:900;">최근 거래 내역</div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <div style="font-size:18px; font-weight:900;">최근 거래 내역</div>
+          <span style="font-size:11.5px; font-weight:700; color:var(--muted); background:#E2E8F0; padding:3px 8px; border-radius:999px;">최대 10건</span>
+        </div>
         <button type="button" class="icon-btn" onclick="showScreen('scan')">✕</button>
       </div>
       <div id="history-list"></div>
@@ -1688,85 +1691,73 @@
     const MODEL_PREF_STORAGE = 'snackpoint_gemini_model_pref';
     const VERIFIED_MODEL_STORAGE = 'snackpoint_gemini_verified_model';
     const AI_TIMEOUT_MS = 5000;
+    const MAX_TRANSACTIONS = 10;
 
     const GRADES = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
-    const EMOJIS = ['🍫', '🥔', '🦐', '🍬', '🍪', '🍩', '🥨', '🍿', '🧃', '🍦', '🍭', '🍯'];
-    const FALLBACK_MODELS = [
-      'gemini-3.5-flash-lite',
-      'gemini-3.1-flash-lite',
-      'gemini-3.6-flash',
-      'gemini-3.8-flash',
-      'gemini-3-flash-preview'
-    ];
+    const EMOJIS = ['🍪', '🍫', '🥔', '🦐', '🍬', '🍩', '🥨', '🧃', '🍦', '🍿', '⚾', '🍯'];
 
     const DEFAULT_DATA = {
       pin: null,
       snacks: [
         { id: 'sn1', name: '초코파이', price: 5, emoji: '🍫', keywords: '오리온, 롯데, 빨간 봉지, 초콜릿 파이, 마시멜로' },
-        { id: 'sn2', name: '포카칩', price: 8, emoji: '🥔', keywords: '오리온, 파란 봉지, 초록 봉지, 감자칩, 어니언, 오리지널' },
+        { id: 'sn2', name: '포카칩', price: 8, emoji: '🥔', keywords: '오리온, 감자칩, 파란 봉지, 초록 봉지, 어니언, 오리지널' },
         { id: 'sn3', name: '새우깡', price: 4, emoji: '🦐', keywords: '농심, 주황색 봉지, 새우 스낵' },
-        { id: 'sn4', name: '마이쮸', price: 2, emoji: '🍬', keywords: '크라운, 딸기, 사과, 포도, 츄잉캔디' },
+        { id: 'sn4', name: '마이쮸', price: 2, emoji: '🍬', keywords: '크라운, 딸기맛, 사과맛, 포도맛, 츄잉캔디' },
         { id: 'sn5', name: '칸쵸', price: 6, emoji: '🍪', keywords: '롯데, 초코 비스킷, 캐릭터 과자' }
       ],
       students: [
         { id: 'st1', name: '김지우', grade: '초1', points: 12 },
         { id: 'st2', name: '이서연', grade: '초1', points: 9 },
-        { id: 'st3', name: '박민준', grade: '초1', points: 4 },
-        { id: 'st4', name: '최유나', grade: '초2', points: 15 },
-        { id: 'st5', name: '정하은', grade: '초3', points: 8 },
-        { id: 'st6', name: '윤도윤', grade: '초4', points: 11 },
-        { id: 'st7', name: '한서윤', grade: '초5', points: 13 },
-        { id: 'st8', name: '송시우', grade: '초6', points: 10 },
-        { id: 'st9', name: '조아린', grade: '중1', points: 14 },
-        { id: 'st10', name: '오예준', grade: '중2', points: 7 },
-        { id: 'st11', name: '황다은', grade: '중3', points: 18 },
-        { id: 'st12', name: '강도윤', grade: '고1', points: 16 },
-        { id: 'st13', name: '임하준', grade: '고2', points: 12 },
-        { id: 'st14', name: '송지훈', grade: '고2', points: 9 },
-        { id: 'st15', name: '백서진', grade: '고3', points: 20 }
+        { id: 'st3', name: '박지민', grade: '초1', points: 7 },
+        { id: 'st4', name: '이준호', grade: '초1', points: 3 },
+        { id: 'st5', name: '한서윤', grade: '초2', points: 14 },
+        { id: 'st6', name: '윤도윤', grade: '초2', points: 8 },
+        { id: 'st7', name: '송시우', grade: '초3', points: 18 },
+        { id: 'st8', name: '조아린', grade: '초3', points: 5 },
+        { id: 'st9', name: '오예준', grade: '초4', points: 11 },
+        { id: 'st10', name: '신지유', grade: '초5', points: 16 },
+        { id: 'st11', name: '문수아', grade: '초6', points: 13 },
+        { id: 'st12', name: '백지호', grade: '중1', points: 15 },
+        { id: 'st13', name: '노민성', grade: '중2', points: 12 },
+        { id: 'st14', name: '유태양', grade: '중3', points: 22 },
+        { id: 'st15', name: '강도윤', grade: '고1', points: 17 },
+        { id: 'st16', name: '임하준', grade: '고2', points: 25 },
+        { id: 'st17', name: '권민재', grade: '고3', points: 21 }
       ],
       transactions: [],
       deductionLogs: []
     };
 
     /* ==========================================================================
-       앱 상태 변수
+       앱 상태 및 저장/불러오기
        ========================================================================== */
     let state = loadState();
-    let currentScreen = 'scan';
     let scanMode = 'single'; // 'single' | 'multi'
     let cart = [];
-    let selectedCheckoutGrade = '초1';
-    let selectedReadonlyGrade = '초1';
-    let selectedAdminGrade = '초1';
-    let currentAdminTab = 'snacks';
+    let readonlyGrade = '초1';
+    let checkoutGrade = '초1';
+    let adminGrade = '초1';
+    let studentSortOrder = 'none'; // 'none' | 'asc' | 'desc'
+    let deductionLogSort = 'date-desc'; // 'date-desc' | 'date-asc' | 'name-asc'
+    let deductionLogGrade = 'ALL'; // 'ALL' | '초1'...'고3'
+    let deductingStudentId = null;
+    let editingLogId = null;
 
     let cameraStream = null;
-    let isCameraStarting = false;
     let isRecognizing = false;
-    let activeAbortController = null;
-    let pendingUnknownName = '';
+    let lastUnknownSnack = null;
+    let completeTimer = null;
 
     let pinTarget = 'admin';
-    let pinMode = 'verify'; // 'verify' | 'setup1' | 'setup2'
     let pinBuffer = '';
-    let pinSetupFirst = '';
+    let pinFirstEntry = '';
+    let pinSetupStep = 0;
 
     let editingSnackId = null;
     let selectedSnackEmoji = '🍪';
     let editingStudentId = null;
-    let confirmModalCallback = null;
-    let deductingStudentId = null;
-    let editingDeductionLogId = null;
-    let deductionLogSort = 'date-desc';
-    let deductionLogGrade = 'ALL';
-    let studentSortOrder = null;
-    let checkoutReturnTimer = null;
-    let toastTimer = null;
+    let pendingConfirmAction = null;
 
-    /* ==========================================================================
-       로컬 스토리지 및 설정 유틸
-       ========================================================================== */
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -1775,6 +1766,9 @@
         if (!Array.isArray(parsed.snacks)) parsed.snacks = JSON.parse(JSON.stringify(DEFAULT_DATA.snacks));
         if (!Array.isArray(parsed.students)) parsed.students = JSON.parse(JSON.stringify(DEFAULT_DATA.students));
         if (!Array.isArray(parsed.transactions)) parsed.transactions = [];
+        if (parsed.transactions.length > MAX_TRANSACTIONS) {
+          parsed.transactions = parsed.transactions.slice(0, MAX_TRANSACTIONS);
+        }
         if (!Array.isArray(parsed.deductionLogs)) parsed.deductionLogs = [];
         return parsed;
       } catch (e) {
@@ -1786,12 +1780,12 @@
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (e) {
-        showToast('데이터 저장 중 오류가 발생했습니다.');
+        showToast('데이터 저장 공간이 부족합니다.');
       }
     }
 
     function getApiKey() {
-      return (localStorage.getItem(API_KEY_STORAGE) || '').replace(/\s+/g, '').trim();
+      return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
     }
 
     function getModelPref() {
@@ -1802,606 +1796,163 @@
       return (localStorage.getItem(VERIFIED_MODEL_STORAGE) || '').trim();
     }
 
-    function getCandidateModels() {
-      const pref = getModelPref();
-      const verified = getVerifiedModel();
-      const list = [];
-      if (pref && pref !== 'auto' && !/^gemini-(1\.|2\.0)/i.test(pref)) list.push(pref);
-      if (verified && !/^gemini-(1\.|2\.0)/i.test(verified) && !list.includes(verified)) list.push(verified);
-      FALLBACK_MODELS.forEach(m => {
-        if (!list.includes(m)) list.push(m);
-      });
-      return list;
-    }
-
-    function formatSystemDate(dateObj) {
-      const d = dateObj || new Date();
-      const yy = String(d.getFullYear()).slice(-2);
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
+    function formatSystemDate(dateObj = new Date()) {
+      const yy = String(dateObj.getFullYear()).slice(-2);
+      const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const dd = String(dateObj.getDate()).padStart(2, '0');
       return `${yy}. ${mm}. ${dd}`;
     }
 
-    function formatInputDate(dateObj) {
-      const d = dateObj || new Date();
-      const yyyy = String(d.getFullYear());
-      const mm = String(d.getMonth() + 1).padStart(2, '0');
-      const dd = String(d.getDate()).padStart(2, '0');
+    function toIsoDateString(dateObj = new Date()) {
+      const yyyy = dateObj.getFullYear();
+      const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const dd = String(dateObj.getDate()).padStart(2, '0');
       return `${yyyy}-${mm}-${dd}`;
     }
 
-    function formatSystemDateFromYmd(ymd) {
-      const parts = String(ymd || '').split('-');
-      if (parts.length !== 3) return formatSystemDate(new Date());
-      return `${parts[0].slice(-2)}. ${parts[1]}. ${parts[2]}`;
-    }
-
-    function getLogDateKey(item) {
-      if (item && item.dateKey && /^\d{4}-\d{2}-\d{2}$/.test(item.dateKey)) {
-        return item.dateKey;
+    function isoToShortDate(isoStr) {
+      if (!isoStr || !/^\d{4}-\d{2}-\d{2}$/.test(isoStr)) {
+        return formatSystemDate(new Date());
       }
-      if (item && item.dateStr) {
-        const m = String(item.dateStr).match(/(\d{2})\.\s*(\d{2})\.\s*(\d{2})/);
-        if (m) return `20${m[1]}-${m[2]}-${m[3]}`;
+      const [yyyy, mm, dd] = isoStr.split('-');
+      return `${yyyy.slice(-2)}. ${mm}. ${dd}`;
+    }
+
+    function getLogIsoDate(log) {
+      if (log.isoDate && /^\d{4}-\d{2}-\d{2}$/.test(log.isoDate)) {
+        return log.isoDate;
       }
-      return formatInputDate(new Date((item && item.timestamp) || 0));
-    }
-
-    function updateAdminSystemDate() {
-      const el = document.getElementById('admin-system-date');
-      if (el) el.textContent = formatSystemDate(new Date());
-    }
-
-    function escapeHtml(str) {
-      return String(str == null ? '' : str).replace(/[&<>"']/g, ch => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-      }[ch]));
-    }
-
-    function showToast(msg) {
-      const el = document.getElementById('toast');
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        el.classList.add('hidden');
-      }, 2400);
+      if (log.timestamp) {
+        return toIsoDateString(new Date(log.timestamp));
+      }
+      return toIsoDateString(new Date());
     }
 
     function updateApiBanner() {
       const banner = document.getElementById('api-key-banner');
-      if (!banner) return;
-      banner.classList.toggle('hidden', Boolean(getApiKey()));
+      if (!getApiKey()) {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
     }
 
     /* ==========================================================================
-       화면 전환 및 카메라 자동 해제/복구
+       화면 전환 및 카메라 제어 (거울 화면 + 리셋 버튼 + 자동 복구)
        ========================================================================== */
-    function isCameraLive() {
-      if (!cameraStream) return false;
-      const tracks = cameraStream.getVideoTracks();
-      return tracks.length > 0 && tracks.some(t => t.readyState === 'live');
+    function showScreen(screenName) {
+      const screens = ['scan', 'check-points', 'select-student', 'complete', 'history', 'admin'];
+      screens.forEach(s => {
+        const el = document.getElementById('screen-' + s);
+        if (el) el.classList.toggle('hidden', s !== screenName);
+      });
+
+      if (screenName === 'scan') {
+        clearCapturePreview();
+        ensureCameraActive();
+      } else if (screenName === 'check-points') {
+        renderGradeGrid('readonly-grade-grid', readonlyGrade, (g) => {
+          readonlyGrade = g;
+          renderReadonlyStudents();
+        });
+        renderReadonlyStudents();
+      } else if (screenName === 'select-student') {
+        document.getElementById('insufficient-banner').classList.add('hidden');
+        renderGradeGrid('checkout-grade-grid', checkoutGrade, (g) => {
+          checkoutGrade = g;
+          document.getElementById('insufficient-banner').classList.add('hidden');
+          renderCheckoutStudents();
+        });
+        renderCheckoutStudents();
+      } else if (screenName === 'history') {
+        renderHistoryView();
+      } else if (screenName === 'admin') {
+        document.getElementById('admin-system-date').textContent = formatSystemDate(new Date());
+        renderAdminSnacks();
+        renderGradeGrid('admin-grade-grid', adminGrade, (g) => {
+          adminGrade = g;
+          renderAdminStudents();
+        });
+        renderAdminStudents();
+        document.getElementById('api-key-input').value = getApiKey();
+        document.getElementById('model-pref-select').value = getModelPref();
+        const verified = getVerifiedModel();
+        if (verified && getApiKey()) {
+          showApiTestResult('success', `✅ 최근 확인된 연결 모델: ${verified}`);
+        } else {
+          hideApiTestResult();
+        }
+      }
     }
 
-    async function initCamera() {
-      if (isCameraStarting || isCameraLive()) return;
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        return;
-      }
-      isCameraStarting = true;
+    async function startCamera() {
       const video = document.getElementById('camera-video');
       const placeholder = document.getElementById('camera-placeholder');
-
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        video.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        return false;
+      }
       try {
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(t => t.stop());
+          cameraStream = null;
+        }
         const stream = await navigator.mediaDevices.getUserMedia({
           video: { facingMode: { ideal: 'environment' } },
           audio: false
         });
-        if (currentScreen !== 'scan') {
-          stream.getTracks().forEach(t => t.stop());
-          return;
-        }
         cameraStream = stream;
         video.srcObject = stream;
+        await video.play().catch(() => {});
         video.classList.remove('hidden');
         placeholder.classList.add('hidden');
-        try {
-          await video.play();
-        } catch (playErr) {}
-
-        stream.getVideoTracks().forEach(track => {
-          track.onended = () => {
-            cameraStream = null;
-            if (currentScreen === 'scan' && !document.hidden) {
-              setTimeout(() => initCamera(), 400);
-            }
-          };
-        });
+        return true;
       } catch (err) {
         video.classList.add('hidden');
         placeholder.classList.remove('hidden');
-      } finally {
-        isCameraStarting = false;
+        return false;
       }
     }
 
-    function stopCamera() {
-      if (cameraStream) {
-        try {
-          cameraStream.getTracks().forEach(t => t.stop());
-        } catch (e) {}
-        cameraStream = null;
-      }
+    function ensureCameraActive() {
       const video = document.getElementById('camera-video');
-      if (video) {
-        video.srcObject = null;
-        video.classList.add('hidden');
+      const hasLiveTrack = cameraStream && cameraStream.getVideoTracks().some(t => t.readyState === 'live' && t.enabled);
+      if (!hasLiveTrack || video.paused || video.readyState < 2) {
+        startCamera();
       }
     }
 
     async function resetCamera() {
       const btn = document.getElementById('camera-reset-btn');
-      if (btn) {
-        btn.classList.remove('spinning');
-        void btn.offsetWidth;
-        btn.classList.add('spinning');
-      }
-      abortOngoingRecognition();
-      clearCapturedPreview();
-      stopCamera();
-      await new Promise(r => setTimeout(r, 350));
-      if (currentScreen === 'scan') {
-        await initCamera();
-        showToast('카메라를 다시 켰습니다.');
-      }
-    }
+      btn.classList.remove('spinning');
+      void btn.offsetWidth;
+      btn.classList.add('spinning');
 
-    function showScreen(name) {
-      const prevScreen = currentScreen;
-      currentScreen = name;
-
-      const screens = ['scan', 'check-points', 'select-student', 'complete', 'history', 'admin'];
-      screens.forEach(s => {
-        const el = document.getElementById('screen-' + s);
-        if (el) el.classList.toggle('hidden', s !== name);
-      });
-
-      if (name !== 'complete') {
-        clearInterval(checkoutReturnTimer);
-      }
-
-      // 관리자 모드 / 거래 내역 / 내 포인트 보기 진입 시 카메라 점유 해제 (먹통 방지)
-      if (name === 'admin' || name === 'history' || name === 'check-points') {
-        abortOngoingRecognition();
-        stopCamera();
-      }
-
-      if (name === 'scan') {
-        clearCapturedPreview();
-        if (scanMode === 'single') {
-          cart = [];
-          renderCart();
-        }
-        updateApiBanner();
-        renderSimulatorChips();
-        if (!isCameraLive() || prevScreen === 'admin' || prevScreen === 'history' || prevScreen === 'check-points') {
-          setTimeout(() => initCamera(), 180);
-        }
-      } else if (name === 'check-points') {
-        renderReadonlyView();
-      } else if (name === 'select-student') {
-        renderCheckoutView();
-      } else if (name === 'history') {
-        renderHistoryView();
-      } else if (name === 'admin') {
-        updateAdminSystemDate();
-      }
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) {
-        if (currentScreen === 'scan') stopCamera();
-      } else if (currentScreen === 'scan' && !isCameraLive()) {
-        setTimeout(() => initCamera(), 300);
-      }
-    });
-
-    window.addEventListener('focus', () => {
-      if (currentScreen === 'scan' && !isCameraLive()) {
-        setTimeout(() => initCamera(), 250);
-      }
-    });
-
-    /* ==========================================================================
-       알림 배너 (좌우 슬라이드 삭제 지원)
-       ========================================================================== */
-    function showAlertBanner(message, showRegisterBtn, unknownName) {
-      const banner = document.getElementById('unregistered-banner');
-      const titleEl = document.getElementById('unregistered-title');
-      const actionWrap = document.getElementById('unregistered-action-wrap');
-      if (!banner || !titleEl || !actionWrap) return;
-
-      pendingUnknownName = unknownName || '';
-      titleEl.textContent = message;
-      actionWrap.classList.toggle('hidden', !showRegisterBtn);
-
-      banner.style.transform = 'translateX(0px)';
-      banner.style.opacity = '1';
-      banner.classList.remove('hidden', 'swiping');
-    }
-
-    function hideUnregisteredBanner() {
-      const banner = document.getElementById('unregistered-banner');
-      if (!banner) return;
-      banner.classList.add('hidden');
-      banner.style.transform = '';
-      banner.style.opacity = '';
-      pendingUnknownName = '';
-    }
-
-    function initSwipeToDismissBanner() {
-      const banner = document.getElementById('unregistered-banner');
-      if (!banner) return;
-
-      let startX = 0;
-      let deltaX = 0;
-      let dragging = false;
-
-      const onStart = (clientX, target) => {
-        if (target && target.closest('button')) return;
-        startX = clientX;
-        deltaX = 0;
-        dragging = true;
-        banner.classList.add('swiping');
-      };
-
-      const onMove = (clientX) => {
-        if (!dragging) return;
-        deltaX = clientX - startX;
-        banner.style.transform = `translateX(${deltaX}px)`;
-        banner.style.opacity = String(Math.max(0.2, 1 - Math.abs(deltaX) / 220));
-      };
-
-      const onEnd = () => {
-        if (!dragging) return;
-        dragging = false;
-        banner.classList.remove('swiping');
-        if (Math.abs(deltaX) > 75) {
-          const dir = deltaX > 0 ? 1 : -1;
-          banner.style.transform = `translateX(${dir * 340}px)`;
-          banner.style.opacity = '0';
-          setTimeout(() => hideUnregisteredBanner(), 190);
-        } else {
-          banner.style.transform = 'translateX(0px)';
-          banner.style.opacity = '1';
-        }
-      };
-
-      banner.addEventListener('touchstart', e => {
-        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.target);
-      }, { passive: true });
-      banner.addEventListener('touchmove', e => {
-        if (e.touches.length === 1) onMove(e.touches[0].clientX);
-      }, { passive: true });
-      banner.addEventListener('touchend', onEnd);
-      banner.addEventListener('touchcancel', onEnd);
-
-      banner.addEventListener('mousedown', e => onStart(e.clientX, e.target));
-      window.addEventListener('mousemove', e => onMove(e.clientX));
-      window.addEventListener('mouseup', onEnd);
-    }
-
-    function quickRegisterUnknownSnack() {
-      const targetName = pendingUnknownName;
-      hideUnregisteredBanner();
-      openPinModal('admin-register-snack', targetName);
-    }
-
-    /* ==========================================================================
-       스캔, 촬영 및 5초 제한 AI 인식
-       ========================================================================== */
-    function clearCapturedPreview() {
-      const img = document.getElementById('captured-preview');
-      if (img) {
-        img.src = '';
-        img.classList.add('hidden');
-      }
-      const loading = document.getElementById('ai-loading-overlay');
-      if (loading) loading.classList.add('hidden');
-    }
-
-    function abortOngoingRecognition() {
-      if (activeAbortController) {
-        try {
-          activeAbortController.abort();
-        } catch (e) {}
-        activeAbortController = null;
-      }
       isRecognizing = false;
-      const loading = document.getElementById('ai-loading-overlay');
-      if (loading) loading.classList.add('hidden');
-    }
-
-    function onViewfinderClick() {
-      if (isRecognizing) return;
-
-      const vf = document.getElementById('viewfinder');
-      if (vf) {
-        vf.classList.add('pressing');
-        setTimeout(() => vf.classList.remove('pressing'), 140);
-      }
-
-      const video = document.getElementById('camera-video');
-      if (isCameraLive() && video && video.videoWidth > 0 && video.videoHeight > 0) {
-        const canvas = document.getElementById('capture-canvas');
-        const maxDim = 640;
-        const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
-        canvas.width = Math.round(video.videoWidth * scale);
-        canvas.height = Math.round(video.videoHeight * scale);
-        const ctx = canvas.getContext('2d');
-        // 원본 비반전 이미지로 캡처하여 AI가 한글을 정확히 인식하도록 함
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-        const base64 = dataUrl.split(',')[1];
-
-        const preview = document.getElementById('captured-preview');
-        preview.src = dataUrl;
-        preview.classList.remove('hidden');
-
-        recognizeSnackFromBase64(base64, 'image/jpeg');
-      } else {
-        document.getElementById('fallback-file-input').click();
-      }
-    }
-
-    function handleFallbackFile(event) {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = '';
-      if (!file) return;
-
-      resizeImageFile(file, 640, (dataUrl, base64, mimeType) => {
-        const preview = document.getElementById('captured-preview');
-        preview.src = dataUrl;
-        preview.classList.remove('hidden');
-        recognizeSnackFromBase64(base64, mimeType);
-      });
-    }
-
-    function resizeImageFile(file, maxDim, callback) {
-      const reader = new FileReader();
-      reader.onload = e => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.getElementById('capture-canvas');
-          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-          canvas.width = Math.round(img.width * scale);
-          canvas.height = Math.round(img.height * scale);
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-          callback(dataUrl, dataUrl.split(',')[1], 'image/jpeg');
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-    }
-
-    function extractJsonFromText(text) {
-      if (!text) return null;
-      const cleaned = text.replace(/```json/gi, '').replace(/```/g, '').trim();
-      try {
-        return JSON.parse(cleaned);
-      } catch (e) {
-        const match = cleaned.match(/\{[\s\S]*\}/);
-        if (match) {
-          try {
-            return JSON.parse(match[0]);
-          } catch (e2) {
-            return null;
-          }
-        }
-        return null;
-      }
-    }
-
-    async function callGeminiAPI(prompt, base64Data, mimeType, signal) {
-      const apiKey = getApiKey();
-      if (!apiKey) {
-        const noKeyErr = new Error('NO_API_KEY');
-        noKeyErr.code = 'NO_API_KEY';
-        throw noKeyErr;
-      }
-
-      const tried = new Set();
-      const queue = getCandidateModels();
-      let discoveredAdded = false;
-      let lastErr = null;
-
-      while (queue.length > 0) {
-        const model = queue.shift();
-        if (tried.has(model)) continue;
-        tried.add(model);
-
-        if (signal && signal.aborted) {
-          throw new Error('TIMEOUT');
-        }
-
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const generationConfig = {
-          temperature: 0.1,
-          responseMimeType: 'application/json'
-        };
-        if (/^gemini-2\.5-flash/i.test(model)) {
-          generationConfig.thinkingConfig = { thinkingBudget: 0 };
-        }
-
-        const requestParts = [{ text: prompt }];
-        if (base64Data) {
-          requestParts.push({
-            inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data }
-          });
-        }
-
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: signal,
-            body: JSON.stringify({
-              contents: [{ parts: requestParts }],
-              generationConfig: generationConfig
-            })
-          });
-
-          if (!res.ok) {
-            let apiMsg = '';
-            try {
-              const errJson = await res.json();
-              apiMsg = (errJson && errJson.error && errJson.error.message) ? errJson.error.message : '';
-            } catch (e) {}
-
-            const httpErr = new Error(apiMsg || ('HTTP ' + res.status));
-            httpErr.status = res.status;
-            httpErr.detail = apiMsg;
-            httpErr.model = model;
-            lastErr = httpErr;
-
-            // API 키 자체가 잘못되었거나 권한이 없는 경우 다른 모델로 재시도하지 않고 즉시 중단
-            if (res.status === 401 || res.status === 403 || /API[_ ]?KEY|API key not valid/i.test(apiMsg)) {
-              httpErr.code = 'INVALID_KEY';
-              throw httpErr;
-            }
-            if (res.status === 404 && getVerifiedModel() === model) {
-              localStorage.removeItem(VERIFIED_MODEL_STORAGE);
-            }
-            // 기본 후보가 모두 실패한 경우 Google API에서 사용 가능한 최신 Flash 모델을 실시간 조회
-            if (queue.length === 0 && !discoveredAdded) {
-              discoveredAdded = true;
-              const liveModels = await discoverAvailableFlashModels(apiKey, signal);
-              liveModels.forEach(m => {
-                if (!tried.has(m)) queue.push(m);
-              });
-            }
-            continue;
-          }
-
-          const data = await res.json();
-          const parts = (data && data.candidates && data.candidates[0] &&
-                         data.candidates[0].content && data.candidates[0].content.parts) || [];
-          // 사고(thought) 파트를 제외하고 실제 JSON 응답 텍스트만 결합
-          const text = parts
-            .filter(p => !p.thought && typeof p.text === 'string')
-            .map(p => p.text)
-            .join('\n');
-
-          const parsed = extractJsonFromText(text);
-          if (parsed) {
-            localStorage.setItem(VERIFIED_MODEL_STORAGE, model);
-            return parsed;
-          }
-          lastErr = new Error('INVALID_JSON');
-        } catch (err) {
-          if (err && (err.name === 'AbortError' || err.message === 'TIMEOUT')) {
-            throw new Error('TIMEOUT');
-          }
-          if (err && err.code === 'INVALID_KEY') {
-            throw err;
-          }
-          lastErr = err;
-        }
-      }
-      throw lastErr || new Error('API_FAILED');
-    }
-
-    async function recognizeSnackFromBase64(base64Data, mimeType) {
-      if (!getApiKey()) {
-        clearCapturedPreview();
-        showAlertBanner('⚠️ Gemini API 키가 설정되지 않았습니다. 관리자 설정에서 키를 입력해 주세요.', false);
-        showToast('관리자 설정에서 API 키를 입력해 주세요.');
-        return;
-      }
-
-      isRecognizing = true;
+      document.getElementById('ai-loading-overlay').classList.add('hidden');
+      clearCapturePreview();
       hideUnregisteredBanner();
-      document.getElementById('ai-loading-overlay').classList.remove('hidden');
 
-      const controller = new AbortController();
-      activeAbortController = controller;
-      let timedOut = false;
-
-      const timeoutId = setTimeout(() => {
-        timedOut = true;
-        try {
-          controller.abort();
-        } catch (e) {}
-      }, AI_TIMEOUT_MS);
-
-      const snackListStr = state.snacks
-        .map(s => `- ID: "${s.id}", 이름: "${s.name}", 키워드: "${s.keywords || ''}"`)
-        .join('\n');
-
-      const prompt = `당신은 학원 간식 매점 AI 스캐너입니다.
-사진 속 간식을 아래 등록 목록과 비교하여 JSON으로만 답하세요.
-[등록 간식 목록]
-${snackListStr}
-
-응답 형식(JSON):
-{"matched": true 또는 false, "matchedSnackId": "일치하는 ID 또는 null", "detectedName": "사진 속 간식 추정 이름"}`;
-
-      try {
-        const result = await callGeminiAPI(prompt, base64Data, mimeType, controller.signal);
-        clearTimeout(timeoutId);
-
-        if (timedOut) return;
-
-        if (result && result.matched && result.matchedSnackId) {
-          const found = state.snacks.find(s => s.id === result.matchedSnackId);
-          if (found) {
-            onSnackRecognized(found);
-            return;
-          }
-        }
-        const guessed = (result && result.detectedName) ? result.detectedName : '알 수 없음';
-        clearCapturedPreview();
-        showAlertBanner(`⚠️ 등록되지 않은 간식입니다 (AI 추정: ${guessed})`, true, guessed);
-      } catch (err) {
-        clearTimeout(timeoutId);
-        clearCapturedPreview();
-        if (timedOut || (err && err.message === 'TIMEOUT')) {
-          showAlertBanner('다시 찍어주세요.', false);
-          showToast('다시 찍어주세요.');
-          if (currentScreen === 'scan' && !isCameraLive()) {
-            initCamera();
-          }
-        } else if (err && (err.code === 'INVALID_KEY' || err.status === 401 || err.status === 403)) {
-          showAlertBanner('⚠️ API 키가 올바르지 않습니다. 관리자 설정에서 키를 확인·테스트해 주세요.', false);
-          showToast('API 키를 확인해 주세요.');
-        } else if (err && err.status === 429) {
-          showAlertBanner('⚠️ API 사용 한도를 초과했습니다. 잠시 후 다시 시도하거나 설정에서 테스트해 주세요.', false);
-          showToast('API 사용 한도 초과 (429)');
-        } else {
-          const detail = err && err.status ? `HTTP ${err.status}` : (err && err.message ? err.message : '네트워크 오류');
-          showAlertBanner(`⚠️ AI 인식 오류 (${detail}) · 관리자 설정에서 연결 테스트를 실행해 주세요.`, false);
-          showToast('다시 찍어주세요.');
-        }
-      } finally {
-        clearTimeout(timeoutId);
-        if (activeAbortController === controller) {
-          activeAbortController = null;
-        }
-        isRecognizing = false;
-        document.getElementById('ai-loading-overlay').classList.add('hidden');
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
       }
+      const video = document.getElementById('camera-video');
+      video.srcObject = null;
+
+      const ok = await startCamera();
+      showToast(ok ? '카메라를 다시 시작했습니다.' : '카메라를 연결할 수 없습니다.');
+    }
+
+    function clearCapturePreview() {
+      const preview = document.getElementById('captured-preview');
+      preview.src = '';
+      preview.classList.add('hidden');
     }
 
     /* ==========================================================================
-       스캔 모드 및 장바구니
+       스캔 & 5초 제한 시간 AI 인식
        ========================================================================== */
     function setScanMode(mode) {
       scanMode = mode;
@@ -2413,20 +1964,344 @@ ${snackListStr}
       renderCart();
     }
 
-    function onSnackRecognized(snack) {
+    function onViewfinderClick() {
+      if (isRecognizing) return;
       hideUnregisteredBanner();
-      if (scanMode === 'single') {
-        cart = [{ snackId: snack.id, name: snack.name, price: snack.price, emoji: snack.emoji || '🍪', qty: 1 }];
-        renderCart();
-        clearCapturedPreview();
-        showScreen('select-student');
+
+      const vf = document.getElementById('viewfinder');
+      vf.classList.add('pressing');
+      setTimeout(() => vf.classList.remove('pressing'), 140);
+
+      const video = document.getElementById('camera-video');
+      const hasLiveTrack = cameraStream && cameraStream.getVideoTracks().some(t => t.readyState === 'live');
+
+      if (hasLiveTrack && video.videoWidth > 0 && video.videoHeight > 0) {
+        const canvas = document.getElementById('capture-canvas');
+        const maxDim = 640;
+        const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * scale);
+        canvas.height = Math.round(video.videoHeight * scale);
+        const ctx = canvas.getContext('2d');
+        // 원본 비반전 이미지로 AI 전송 (텍스트 인식 정확도 유지)
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+        const base64 = dataUrl.split(',')[1];
+        const preview = document.getElementById('captured-preview');
+        preview.src = dataUrl;
+        preview.classList.remove('hidden');
+
+        recognizeSnackImage(base64, 'image/jpeg');
       } else {
-        const existing = cart.find(i => i.snackId === snack.id);
-        if (existing) existing.qty += 1;
-        else cart.push({ snackId: snack.id, name: snack.name, price: snack.price, emoji: snack.emoji || '🍪', qty: 1 });
+        document.getElementById('fallback-file-input').click();
+      }
+    }
+
+    function handleFallbackFile(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      resizeImageFile(file, 640, (dataUrl, base64, mimeType) => {
+        const preview = document.getElementById('captured-preview');
+        preview.src = dataUrl;
+        preview.classList.remove('hidden');
+        recognizeSnackImage(base64, mimeType);
+      });
+    }
+
+    function resizeImageFile(file, maxDim, callback) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('capture-canvas');
+          const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          callback(dataUrl, dataUrl.split(',')[1], 'image/jpeg');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function extractJsonFromText(rawText) {
+      if (!rawText) throw new Error('빈 AI 응답');
+      const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
+      try {
+        return JSON.parse(cleaned);
+      } catch (_) {
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace > firstBrace) {
+          return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        }
+        throw new Error('JSON 파싱 실패');
+      }
+    }
+
+    function buildModelCandidates() {
+      const pref = getModelPref();
+      const verified = getVerifiedModel();
+      const base = [
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3.6-flash',
+        'gemini-3.8-flash',
+        'gemini-3-flash-preview'
+      ];
+      const list = [];
+      if (pref && pref !== 'auto') list.push(pref);
+      if (verified && !list.includes(verified)) list.push(verified);
+      base.forEach(m => {
+        if (!list.includes(m)) list.push(m);
+      });
+      return list;
+    }
+
+    async function discoverAvailableFlashModels(apiKey) {
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        if (!res.ok) return [];
+        const data = await res.json();
+        const models = Array.isArray(data.models) ? data.models : [];
+        return models
+          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
+          .map(m => (m.name || '').replace(/^models\//, ''))
+          .filter(name => name.includes('gemini') && name.includes('flash') && !name.includes('image') && !name.includes('audio') && !name.includes('tts') && !name.includes('thinking'))
+          .sort((a, b) => {
+            const aLite = a.includes('lite') ? 0 : 1;
+            const bLite = b.includes('lite') ? 0 : 1;
+            if (aLite !== bLite) return aLite - bLite;
+            return b.localeCompare(a);
+          });
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function extractResponseTextFromCandidate(data) {
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const nonThoughtParts = parts.filter(p => !p.thought && typeof p.text === 'string');
+      if (nonThoughtParts.length > 0) {
+        return nonThoughtParts.map(p => p.text).join('\n');
+      }
+      const anyTextPart = parts.find(p => typeof p.text === 'string');
+      return anyTextPart ? anyTextPart.text : '';
+    }
+
+    async function callGeminiAPI(apiKey, payload, signal, deadlineMs = 0) {
+      const candidates = buildModelCandidates();
+      let lastError = null;
+      let had404 = false;
+
+      for (const model of candidates) {
+        if (signal && signal.aborted) {
+          throw new DOMException('Aborted', 'AbortError');
+        }
+        if (deadlineMs && Date.now() >= deadlineMs) {
+          throw new DOMException('Timeout', 'AbortError');
+        }
+
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        try {
+          const response = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal
+          });
+
+          if (!response.ok) {
+            let errDetail = `HTTP ${response.status}`;
+            try {
+              const errJson = await response.json();
+              if (errJson?.error?.message) errDetail = `${response.status}: ${errJson.error.message}`;
+            } catch (_) {}
+            lastError = new Error(errDetail);
+            if (response.status === 404) {
+              had404 = true;
+              if (getVerifiedModel() === model) {
+                localStorage.removeItem(VERIFIED_MODEL_STORAGE);
+              }
+              continue;
+            }
+            if (response.status === 429 || response.status >= 500) {
+              continue;
+            }
+            throw lastError;
+          }
+
+          const data = await response.json();
+          const text = extractResponseTextFromCandidate(data);
+          const parsed = extractJsonFromText(text);
+          localStorage.setItem(VERIFIED_MODEL_STORAGE, model);
+          return parsed;
+        } catch (err) {
+          if (err && err.name === 'AbortError') throw err;
+          lastError = err;
+        }
+      }
+
+      if (had404 && (!deadlineMs || Date.now() < deadlineMs)) {
+        const discovered = await discoverAvailableFlashModels(apiKey);
+        for (const model of discovered) {
+          if (candidates.includes(model)) continue;
+          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
+          if (deadlineMs && Date.now() >= deadlineMs) throw new DOMException('Timeout', 'AbortError');
+
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          try {
+            const response = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload),
+              signal
+            });
+            if (!response.ok) continue;
+            const data = await response.json();
+            const text = extractResponseTextFromCandidate(data);
+            const parsed = extractJsonFromText(text);
+            localStorage.setItem(VERIFIED_MODEL_STORAGE, model);
+            return parsed;
+          } catch (err) {
+            if (err && err.name === 'AbortError') throw err;
+            lastError = err;
+          }
+        }
+      }
+
+      throw lastError || new Error('AI 호출 실패');
+    }
+
+    async function recognizeSnackImage(base64Data, mimeType) {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        clearCapturePreview();
+        showToast('관리자 설정에서 Gemini API 키를 먼저 등록해 주세요.');
+        return;
+      }
+
+      isRecognizing = true;
+      document.getElementById('ai-loading-overlay').classList.remove('hidden');
+
+      const controller = new AbortController();
+      const deadlineMs = Date.now() + AI_TIMEOUT_MS;
+      let timedOut = false;
+
+      const timeoutId = setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, AI_TIMEOUT_MS);
+
+      const snackCatalog = state.snacks.map(s => `- ID:"${s.id}", 이름:"${s.name}", 키워드:"${s.keywords || ''}"`).join('\n');
+      const prompt = `한국 학원 매점의 과자 인식기입니다. 사진을 보고 아래 등록된 간식 목록 중 일치하는 항목이 있는지 JSON으로만 답하세요.
+[등록된 간식 목록]
+${snackCatalog}
+
+응답 형식(JSON만 출력):
+{"matched": true 또는 false, "matchedSnackId": "일치하는 ID 또는 null", "detectedName": "사진 속 과자 이름(한국어)"}`;
+
+      const payload = {
+        contents: [{
+          role: 'user',
+          parts: [
+            { text: prompt },
+            { inlineData: { mimeType, data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.1
+        }
+      };
+
+      try {
+        const res = await callGeminiAPI(apiKey, payload, controller.signal, deadlineMs);
+        clearTimeout(timeoutId);
+        if (timedOut) return;
+
+        isRecognizing = false;
+        document.getElementById('ai-loading-overlay').classList.add('hidden');
+        clearCapturePreview();
+
+        if (res && res.matched && res.matchedSnackId) {
+          const found = state.snacks.find(s => s.id === res.matchedSnackId);
+          if (found) {
+            onSnackRecognized(found);
+            return;
+          }
+        }
+        showUnregisteredBanner(res?.detectedName || '미등록 간식');
+      } catch (err) {
+        clearTimeout(timeoutId);
+        isRecognizing = false;
+        document.getElementById('ai-loading-overlay').classList.add('hidden');
+        clearCapturePreview();
+        ensureCameraActive();
+
+        if (timedOut || (err && err.name === 'AbortError')) {
+          showAlertBanner('다시 찍어주세요.', false);
+          showToast('다시 찍어주세요.');
+        } else {
+          const msg = String(err?.message || '');
+          if (msg.includes('400') || msg.includes('403') || msg.toLowerCase().includes('api key')) {
+            showAlertBanner('⚠️ API 키가 올바르지 않습니다. 관리자 설정에서 키를 확인해 주세요.', false);
+          } else if (msg.includes('429')) {
+            showAlertBanner('⚠️ API 요청 한도 초과(429)입니다. 잠시 후 다시 찍어주세요.', false);
+          } else if (msg.includes('404')) {
+            showAlertBanner('⚠️ AI 인식 오류 (HTTP 404) · 관리자 설정에서 연결 테스트를 실행해 주세요.', false);
+          } else {
+            showAlertBanner('⚠️ AI 인식 중 오류가 발생했습니다. 다시 찍어주세요.', false);
+          }
+        }
+      }
+    }
+
+    function simulateSnackScan(snackId) {
+      hideUnregisteredBanner();
+      if (snackId === 'unknown') {
+        showUnregisteredBanner('허니버터칩');
+        return;
+      }
+      const snack = state.snacks.find(s => s.id === snackId);
+      if (snack) onSnackRecognized(snack);
+    }
+
+    function onSnackRecognized(snack) {
+      if (scanMode === 'single') {
+        cart = [{ id: snack.id, name: snack.name, price: snack.price, emoji: snack.emoji, qty: 1 }];
         renderCart();
-        clearCapturedPreview();
+        goToSelectStudent();
+      } else {
+        const existing = cart.find(c => c.id === snack.id);
+        if (existing) existing.qty += 1;
+        else cart.push({ id: snack.id, name: snack.name, price: snack.price, emoji: snack.emoji, qty: 1 });
+        renderCart();
         showToast(`${snack.name} (${snack.price}P) 담김`);
+      }
+    }
+
+    function renderCart() {
+      const totalQty = cart.reduce((acc, c) => acc + c.qty, 0);
+      const totalPoints = cart.reduce((acc, c) => acc + c.price * c.qty, 0);
+      document.getElementById('cart-qty-text').textContent = `${totalQty}개`;
+      document.getElementById('cart-points-text').textContent = `${totalPoints}P`;
+
+      const detail = document.getElementById('multi-cart-detail');
+      const chips = document.getElementById('multi-cart-chips');
+      if (scanMode === 'multi' && totalQty > 0) {
+        detail.classList.remove('hidden');
+        chips.innerHTML = cart.map(item => `
+          <span class="cart-chip">${item.emoji || '🍪'} ${escapeHtml(item.name)} ×${item.qty} (${item.price * item.qty}P)</span>
+        `).join('');
+      } else {
+        detail.classList.add('hidden');
+        chips.innerHTML = '';
       }
     }
 
@@ -2435,101 +2310,91 @@ ${snackListStr}
       renderCart();
     }
 
-    function renderCart() {
-      const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
-      const totalPts = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-
-      document.getElementById('cart-qty-text').textContent = `${totalQty}개`;
-      document.getElementById('cart-points-text').textContent = `${totalPts}P`;
-
-      const detail = document.getElementById('multi-cart-detail');
-      const chips = document.getElementById('multi-cart-chips');
-      if (scanMode === 'multi' && totalQty > 0) {
-        detail.classList.remove('hidden');
-        chips.innerHTML = cart.map(item => `
-          <span class="cart-chip">
-            <span>${item.emoji || '🍪'}</span>
-            <span>${escapeHtml(item.name)} ×${item.qty}</span>
-            <span style="color:var(--primary);">${item.price * item.qty}P</span>
-          </span>
-        `).join('');
-      } else {
-        detail.classList.add('hidden');
-        chips.innerHTML = '';
-      }
+    /* ==========================================================================
+       알림 배너 (좌우 슬라이드 + X 닫기 지원)
+       ========================================================================== */
+    function showAlertBanner(titleText, showRegisterBtn = false) {
+      const banner = document.getElementById('unregistered-banner');
+      document.getElementById('unregistered-title').textContent = titleText;
+      document.getElementById('unregistered-action-wrap').classList.toggle('hidden', !showRegisterBtn);
+      banner.style.transform = 'translateX(0px)';
+      banner.style.opacity = '1';
+      banner.classList.remove('hidden');
     }
 
+    function showUnregisteredBanner(detectedName) {
+      lastUnknownSnack = detectedName;
+      showAlertBanner(`⚠️ 등록되지 않은 간식입니다 (AI 추정: ${detectedName})`, true);
+    }
+
+    function hideUnregisteredBanner() {
+      const banner = document.getElementById('unregistered-banner');
+      banner.classList.add('hidden');
+      banner.style.transform = 'translateX(0px)';
+      banner.style.opacity = '1';
+      lastUnknownSnack = null;
+    }
+
+    function quickRegisterUnknownSnack() {
+      const nameToFill = lastUnknownSnack || '';
+      hideUnregisteredBanner();
+      openPinModal('admin-register', nameToFill);
+    }
+
+    function setupAlertBannerSwipe() {
+      const banner = document.getElementById('unregistered-banner');
+      let startX = 0;
+      let currentX = 0;
+      let dragging = false;
+
+      banner.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button')) return;
+        startX = e.touches[0].clientX;
+        currentX = 0;
+        dragging = true;
+        banner.classList.add('swiping');
+      }, { passive: true });
+
+      banner.addEventListener('touchmove', (e) => {
+        if (!dragging) return;
+        currentX = e.touches[0].clientX - startX;
+        banner.style.transform = `translateX(${currentX}px)`;
+        banner.style.opacity = String(Math.max(0.25, 1 - Math.abs(currentX) / 220));
+      }, { passive: true });
+
+      banner.addEventListener('touchend', () => {
+        if (!dragging) return;
+        dragging = false;
+        banner.classList.remove('swiping');
+        if (Math.abs(currentX) > 75) {
+          const dir = currentX > 0 ? 1 : -1;
+          banner.style.transform = `translateX(${dir * 120}%)`;
+          banner.style.opacity = '0';
+          setTimeout(hideUnregisteredBanner, 180);
+        } else {
+          banner.style.transform = 'translateX(0px)';
+          banner.style.opacity = '1';
+        }
+      });
+    }
+
+    /* ==========================================================================
+       학생 선택 & 결제 처리
+       ========================================================================== */
     function goToSelectStudent() {
-      if (!cart.length) {
-        showToast('먼저 간식을 스캔해 주세요.');
-        return;
-      }
+      if (!cart.length) return;
+      const totalQty = cart.reduce((a, c) => a + c.qty, 0);
+      const totalCost = cart.reduce((a, c) => a + c.price * c.qty, 0);
+      const first = cart[0];
+
+      document.getElementById('checkout-thumb').textContent = first.emoji || '🍪';
+      document.getElementById('checkout-snack-name').textContent =
+        cart.length === 1 && first.qty === 1 ? first.name : `${first.name} 외 ${totalQty - 1}개`;
+      document.getElementById('checkout-snack-cost').textContent = `${totalCost}P`;
+
       showScreen('select-student');
     }
 
-    function renderSimulatorChips() {
-      const wrap = document.getElementById('simulator-chips');
-      if (!wrap) return;
-      wrap.innerHTML = state.snacks.map(s => `
-        <button type="button" class="sim-chip" onclick="simulateScan('${s.id}')">${s.emoji || '🍪'} ${escapeHtml(s.name)} (${s.price}P)</button>
-      `).join('') + `
-        <button type="button" class="sim-chip" style="background:#FEFCE8; border-color:#FDE047; color:#92400E;" onclick="simulateScan('unknown')">⚠️ 미등록 과자</button>
-        <button type="button" class="sim-chip" style="background:#FEF2F2; border-color:#FECACA; color:#991B1B;" onclick="simulateScan('timeout')">⏱️ 재촬영 알림</button>
-      `;
-    }
-
-    function simulateScan(id) {
-      if (id === 'unknown') {
-        showAlertBanner('⚠️ 등록되지 않은 간식입니다 (AI 추정: 허니버터칩)', true, '허니버터칩');
-        return;
-      }
-      if (id === 'timeout') {
-        showAlertBanner('다시 찍어주세요.', false);
-        showToast('다시 찍어주세요.');
-        return;
-      }
-      const snack = state.snacks.find(s => s.id === id);
-      if (snack) onSnackRecognized(snack);
-    }
-
-    /* ==========================================================================
-       공통 학년 버튼 렌더러
-       ========================================================================== */
-    function renderGradeButtons(containerId, activeGrade, handlerName) {
-      const el = document.getElementById(containerId);
-      if (!el) return;
-      el.innerHTML = GRADES.map(g => `
-        <button type="button" class="grade-btn ${g === activeGrade ? 'active' : ''}" onclick="${handlerName}('${g}')">${g}</button>
-      `).join('');
-    }
-
-    /* ==========================================================================
-       내 포인트 보기 (조회 전용)
-       ========================================================================== */
-    function selectReadonlyGrade(grade) {
-      selectedReadonlyGrade = grade;
-      renderReadonlyView();
-    }
-
-    function renderReadonlyView() {
-      renderGradeButtons('readonly-grade-grid', selectedReadonlyGrade, 'selectReadonlyGrade');
-      const list = state.students.filter(s => s.grade === selectedReadonlyGrade);
-      const grid = document.getElementById('readonly-student-grid');
-      if (!list.length) {
-        grid.innerHTML = `<div class="card" style="grid-column:span 2; text-align:center; color:var(--muted);">등록된 학생이 없습니다.</div>`;
-        return;
-      }
-      grid.innerHTML = list.map(st => `
-        <div class="student-card readonly">
-          <div style="font-size:16px; font-weight:800;">${escapeHtml(st.name)}</div>
-          <div style="font-size:17px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
-        </div>
-      `).join('');
-    }
-
-    /* ==========================================================================
-       결제 학생 선택 및 완료
-       ========================================================================== */
     function cancelCheckout() {
       if (scanMode === 'single') {
         cart = [];
@@ -2538,45 +2403,56 @@ ${snackListStr}
       showScreen('scan');
     }
 
-    function selectCheckoutGrade(grade) {
-      selectedCheckoutGrade = grade;
-      document.getElementById('insufficient-banner').classList.add('hidden');
-      renderCheckoutView();
+    function renderGradeGrid(containerId, activeGrade, onSelect) {
+      const box = document.getElementById(containerId);
+      box.innerHTML = GRADES.map(g => `
+        <button type="button" class="grade-btn ${g === activeGrade ? 'active' : ''}" data-grade="${g}">${g}</button>
+      `).join('');
+      box.querySelectorAll('.grade-btn').forEach(btn => {
+        btn.onclick = () => {
+          const g = btn.dataset.grade;
+          renderGradeGrid(containerId, g, onSelect);
+          onSelect(g);
+        };
+      });
     }
 
-    function renderCheckoutView() {
-      const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
-      const totalPts = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-      const first = cart[0] || { name: '간식', emoji: '🍪', qty: 1 };
-
-      document.getElementById('checkout-thumb').textContent = first.emoji || '🍪';
-      document.getElementById('checkout-snack-name').textContent =
-        cart.length === 1 && first.qty === 1 ? first.name : `${first.name} 외 ${totalQty - 1}개`;
-      document.getElementById('checkout-snack-cost').textContent = `${totalPts}P`;
-      document.getElementById('insufficient-banner').classList.add('hidden');
-
-      renderGradeButtons('checkout-grade-grid', selectedCheckoutGrade, 'selectCheckoutGrade');
-
-      const list = state.students.filter(s => s.grade === selectedCheckoutGrade);
-      const grid = document.getElementById('checkout-student-grid');
+    function renderReadonlyStudents() {
+      const grid = document.getElementById('readonly-student-grid');
+      const list = state.students.filter(s => s.grade === readonlyGrade);
       if (!list.length) {
-        grid.innerHTML = `<div class="card" style="grid-column:span 2; text-align:center; color:var(--muted);">등록된 학생이 없습니다.</div>`;
+        grid.innerHTML = `<div style="grid-column:span 2; text-align:center; color:var(--muted); padding:32px 0;">등록된 학생이 없습니다.</div>`;
         return;
       }
       grid.innerHTML = list.map(st => `
-        <button type="button" class="student-card" onclick="checkoutForStudent('${st.id}')">
-          <div style="font-size:16px; font-weight:800; color:var(--text);">${escapeHtml(st.name)}</div>
+        <div class="student-card readonly">
+          <div style="font-size:17px; font-weight:900;">${escapeHtml(st.name)}</div>
+          <div style="font-size:16px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
+        </div>
+      `).join('');
+    }
+
+    function renderCheckoutStudents() {
+      const grid = document.getElementById('checkout-student-grid');
+      const list = state.students.filter(s => s.grade === checkoutGrade);
+      if (!list.length) {
+        grid.innerHTML = `<div style="grid-column:span 2; text-align:center; color:var(--muted); padding:32px 0;">등록된 학생이 없습니다.</div>`;
+        return;
+      }
+      grid.innerHTML = list.map(st => `
+        <button type="button" class="student-card" onclick="processCheckout('${st.id}')">
+          <div style="font-size:17px; font-weight:900; color:var(--text);">${escapeHtml(st.name)}</div>
           <div style="font-size:15px; font-weight:800; color:var(--success); margin-top:4px;">${st.points}P</div>
         </button>
       `).join('');
     }
 
-    function checkoutForStudent(studentId) {
+    function processCheckout(studentId) {
       const student = state.students.find(s => s.id === studentId);
       if (!student) return;
 
-      const totalCost = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-      const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
+      const totalCost = cart.reduce((a, c) => a + c.price * c.qty, 0);
+      const totalQty = cart.reduce((a, c) => a + c.qty, 0);
 
       if (student.points < totalCost) {
         const banner = document.getElementById('insufficient-banner');
@@ -2586,7 +2462,7 @@ ${snackListStr}
       }
 
       student.points -= totalCost;
-      const summary = cart.map(i => i.qty > 1 ? `${i.name} ×${i.qty}` : i.name).join(', ');
+      const summary = cart.map(c => c.qty > 1 ? `${c.name} ×${c.qty}` : c.name).join(', ');
       state.transactions.unshift({
         id: 'tx_' + Date.now(),
         timestamp: Date.now(),
@@ -2599,10 +2475,13 @@ ${snackListStr}
         totalPoints: totalCost,
         status: 'COMPLETED'
       });
+      if (state.transactions.length > MAX_TRANSACTIONS) {
+        state.transactions = state.transactions.slice(0, MAX_TRANSACTIONS);
+      }
       saveState();
 
       document.getElementById('complete-student-name').textContent = `${student.name} 님`;
-      document.getElementById('complete-item-summary').textContent = `${summary} (${totalQty}개 차감)`;
+      document.getElementById('complete-item-summary').textContent = `${summary} (${totalQty}개)`;
       document.getElementById('complete-deducted').textContent = `-${totalCost}P`;
       document.getElementById('complete-remaining').textContent = `${student.points}P`;
 
@@ -2611,27 +2490,26 @@ ${snackListStr}
       showScreen('complete');
 
       let sec = 3;
-      const cd = document.getElementById('complete-countdown');
-      cd.textContent = `${sec}초 후 자동으로 돌아갑니다`;
-      clearInterval(checkoutReturnTimer);
-      checkoutReturnTimer = setInterval(() => {
+      const cdEl = document.getElementById('complete-countdown');
+      cdEl.textContent = `${sec}초 후 자동으로 돌아갑니다`;
+      clearInterval(completeTimer);
+      completeTimer = setInterval(() => {
         sec -= 1;
         if (sec <= 0) {
-          clearInterval(checkoutReturnTimer);
           finishCheckoutReturn();
         } else {
-          cd.textContent = `${sec}초 후 자동으로 돌아갑니다`;
+          cdEl.textContent = `${sec}초 후 자동으로 돌아갑니다`;
         }
       }, 1000);
     }
 
     function finishCheckoutReturn() {
-      clearInterval(checkoutReturnTimer);
+      clearInterval(completeTimer);
       showScreen('scan');
     }
 
     /* ==========================================================================
-       최근 거래 내역 (환불 포함)
+       최근 거래 내역 (최대 10건 유지 & 개별 선택 환불)
        ========================================================================== */
     function renderHistoryView() {
       const box = document.getElementById('history-list');
@@ -2639,8 +2517,7 @@ ${snackListStr}
         box.innerHTML = `<div class="card" style="text-align:center; color:var(--muted); padding:32px 14px;">아직 결제 내역이 없습니다.</div>`;
         return;
       }
-      const latestCompletedIdx = state.transactions.findIndex(t => t.status === 'COMPLETED');
-      box.innerHTML = state.transactions.map((tx, idx) => {
+      box.innerHTML = state.transactions.map((tx) => {
         const isRefunded = tx.status === 'REFUNDED';
         const timeStr = new Date(tx.timestamp).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
         return `
@@ -2659,8 +2536,8 @@ ${snackListStr}
                 -${tx.totalPoints}P
               </div>
             </div>
-            ${idx === latestCompletedIdx ? `
-              <button type="button" class="btn btn-danger" style="margin-top:10px; padding:10px; font-size:13px;" onclick="confirmRefundTx('${tx.id}')">직전 결제 취소 (환불)</button>
+            ${!isRefunded ? `
+              <button type="button" class="btn btn-danger" style="margin-top:10px; padding:10px; font-size:13px;" onclick="confirmRefundTx('${tx.id}')">결제 취소 (환불)</button>
             ` : ''}
           </div>
         `;
@@ -2671,8 +2548,8 @@ ${snackListStr}
       const tx = state.transactions.find(t => t.id === txId);
       if (!tx || tx.status === 'REFUNDED') return;
       openConfirmModal(
-        '직전 결제 취소',
-        `${tx.studentName} 학생에게 ${tx.totalPoints}P를 환불하시겠습니까?`,
+        '선택한 결제 취소',
+        `${tx.studentName} (${tx.grade || ''}) · ${tx.summary}\n${tx.totalPoints}P를 환불하시겠습니까?`,
         '환불하기',
         'btn-danger',
         () => {
@@ -2687,25 +2564,25 @@ ${snackListStr}
     }
 
     /* ==========================================================================
-       관리자 PIN 모달
+       PIN 모달
        ========================================================================== */
-    let pinPendingSnackName = '';
+    let pendingRegisterSnackName = '';
 
-    function openPinModal(target, extraName) {
+    function openPinModal(target, extraName = '') {
       pinTarget = target;
-      pinPendingSnackName = extraName || '';
+      pendingRegisterSnackName = extraName;
       pinBuffer = '';
-      pinSetupFirst = '';
+      pinFirstEntry = '';
       document.getElementById('pin-error-msg').textContent = '';
 
       if (!state.pin) {
-        pinMode = 'setup1';
+        pinSetupStep = 1;
         document.getElementById('pin-modal-title').textContent = '초기 관리자 PIN 설정';
-        document.getElementById('pin-modal-desc').textContent = '관리자 보호용 4자리 숫자를 새로 설정해 주세요.';
+        document.getElementById('pin-modal-desc').textContent = '사용할 4자리 숫자 PIN을 입력하세요.';
       } else {
-        pinMode = 'verify';
+        pinSetupStep = 0;
         document.getElementById('pin-modal-title').textContent = '관리자 PIN 입력';
-        document.getElementById('pin-modal-desc').textContent = '설정된 4자리 숫자를 입력하세요.';
+        document.getElementById('pin-modal-desc').textContent = '4자리 숫자를 입력하세요.';
       }
       renderPinDots();
       document.getElementById('pin-modal').classList.remove('hidden');
@@ -2717,16 +2594,17 @@ ${snackListStr}
 
     function renderPinDots() {
       const dots = document.querySelectorAll('#pin-dots .pin-dot');
-      dots.forEach((dot, idx) => dot.classList.toggle('filled', idx < pinBuffer.length));
+      dots.forEach((d, idx) => {
+        d.classList.toggle('filled', idx < pinBuffer.length);
+      });
     }
 
-    function pressPinDigit(d) {
+    function pressPinDigit(digit) {
       if (pinBuffer.length >= 4) return;
-      pinBuffer += d;
-      document.getElementById('pin-error-msg').textContent = '';
+      pinBuffer += digit;
       renderPinDots();
       if (pinBuffer.length === 4) {
-        setTimeout(handlePinComplete, 100);
+        setTimeout(verifyPinEntry, 120);
       }
     }
 
@@ -2741,90 +2619,81 @@ ${snackListStr}
       renderPinDots();
     }
 
-    function handlePinComplete() {
-      if (pinMode === 'verify') {
-        if (pinBuffer === state.pin) {
-          closePinModal();
-          onPinVerified();
-        } else {
-          pinBuffer = '';
-          renderPinDots();
-          document.getElementById('pin-error-msg').textContent = 'PIN 번호가 올바르지 않습니다.';
-        }
-      } else if (pinMode === 'setup1') {
-        pinSetupFirst = pinBuffer;
+    function verifyPinEntry() {
+      if (pinSetupStep === 1) {
+        pinFirstEntry = pinBuffer;
         pinBuffer = '';
-        pinMode = 'setup2';
+        pinSetupStep = 2;
         document.getElementById('pin-modal-title').textContent = 'PIN 한 번 더 입력';
-        document.getElementById('pin-modal-desc').textContent = '확인을 위해 동일한 4자리를 입력하세요.';
+        document.getElementById('pin-modal-desc').textContent = '확인을 위해 동일한 4자리 숫자를 입력하세요.';
         renderPinDots();
-      } else if (pinMode === 'setup2') {
-        if (pinBuffer === pinSetupFirst) {
+        return;
+      }
+      if (pinSetupStep === 2) {
+        if (pinBuffer === pinFirstEntry) {
           state.pin = pinBuffer;
           saveState();
           closePinModal();
           showToast('관리자 PIN이 설정되었습니다.');
-          onPinVerified();
+          navigateAfterPin();
         } else {
-          pinMode = 'setup1';
+          pinSetupStep = 1;
           pinBuffer = '';
-          pinSetupFirst = '';
-          document.getElementById('pin-modal-title').textContent = '초기 관리자 PIN 설정';
-          document.getElementById('pin-modal-desc').textContent = '4자리 숫자를 다시 입력해 주세요.';
-          document.getElementById('pin-error-msg').textContent = '일치하지 않아 처음부터 다시 입력합니다.';
+          pinFirstEntry = '';
+          document.getElementById('pin-error-msg').textContent = 'PIN이 일치하지 않습니다. 처음부터 다시 입력하세요.';
           renderPinDots();
         }
+        return;
+      }
+
+      if (pinBuffer === state.pin) {
+        closePinModal();
+        navigateAfterPin();
+      } else {
+        pinBuffer = '';
+        document.getElementById('pin-error-msg').textContent = 'PIN 번호가 올바르지 않습니다.';
+        renderPinDots();
       }
     }
 
-    function onPinVerified() {
+    function navigateAfterPin() {
       if (pinTarget === 'history') {
         showScreen('history');
       } else if (pinTarget === 'admin-settings') {
         showScreen('admin');
         setAdminTab('settings');
-      } else if (pinTarget === 'admin-register-snack') {
+      } else if (pinTarget === 'admin-register') {
         showScreen('admin');
         setAdminTab('snacks');
-        openSnackModal(null, pinPendingSnackName);
+        openSnackModal(null, pendingRegisterSnackName);
       } else {
         showScreen('admin');
-        setAdminTab(currentAdminTab || 'snacks');
+        setAdminTab('snacks');
       }
     }
 
     /* ==========================================================================
-       관리자 모드 탭 & 간식 관리
+       관리자 모드
        ========================================================================== */
     function setAdminTab(tab) {
-      currentAdminTab = tab;
       ['snacks', 'students', 'settings'].forEach(t => {
         document.getElementById('tab-' + t).classList.toggle('active', t === tab);
         document.getElementById('admin-panel-' + t).classList.toggle('hidden', t !== tab);
       });
-      if (tab === 'snacks') renderAdminSnacks();
-      if (tab === 'students') renderAdminStudents();
-      if (tab === 'settings') renderAdminSettings();
     }
 
     function renderAdminSnacks() {
       const box = document.getElementById('admin-snack-list');
-      if (!state.snacks.length) {
-        box.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">등록된 간식이 없습니다.</div>`;
-        return;
-      }
       box.innerHTML = state.snacks.map(sn => `
         <div class="list-row">
           <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-            <div style="width:40px; height:40px; border-radius:11px; background:#F1F5F9; display:flex; align-items:center; justify-content:center; font-size:22px; flex-shrink:0;">
-              ${sn.emoji || '🍪'}
-            </div>
+            <div style="font-size:26px;">${sn.emoji || '🍪'}</div>
             <div style="min-width:0;">
-              <div style="font-size:15px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(sn.name)}</div>
-              <div style="font-size:13px; font-weight:800; color:var(--primary);">${sn.price}P</div>
+              <div style="font-size:15px; font-weight:800;">${escapeHtml(sn.name)}</div>
+              <div style="font-size:13px; font-weight:900; color:var(--primary);">${sn.price}P</div>
             </div>
           </div>
-          <div style="display:flex; gap:6px;">
+          <div style="display:flex; gap:6px; flex-shrink:0;">
             <button type="button" class="btn btn-secondary btn-sm" onclick="openSnackModal('${sn.id}')">수정</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="deleteSnack('${sn.id}')">삭제</button>
           </div>
@@ -2832,16 +2701,14 @@ ${snackListStr}
       `).join('');
     }
 
-    function openSnackModal(id, prefillName) {
-      editingSnackId = id || null;
-      const existing = id ? state.snacks.find(s => s.id === id) : null;
-
+    function openSnackModal(snackId = null, prefillName = '') {
+      editingSnackId = snackId;
+      const existing = snackId ? state.snacks.find(s => s.id === snackId) : null;
       document.getElementById('snack-modal-title').textContent = existing ? '간식 수정' : '새 간식 등록';
-      document.getElementById('snack-name-input').value = existing ? existing.name : (prefillName || '');
+      document.getElementById('snack-name-input').value = existing ? existing.name : prefillName;
       document.getElementById('snack-keywords-input').value = existing ? (existing.keywords || '') : '';
       document.getElementById('snack-price-input').value = existing ? existing.price : 5;
       selectedSnackEmoji = existing ? (existing.emoji || '🍪') : '🍪';
-
       renderSnackEmojiGrid();
       document.getElementById('snack-modal').classList.remove('hidden');
     }
@@ -2853,57 +2720,23 @@ ${snackListStr}
     function renderSnackEmojiGrid() {
       const grid = document.getElementById('snack-emoji-grid');
       grid.innerHTML = EMOJIS.map(em => `
-        <button type="button" class="emoji-btn ${em === selectedSnackEmoji ? 'active' : ''}" onclick="pickSnackEmoji('${em}')">${em}</button>
+        <button type="button" class="emoji-btn ${em === selectedSnackEmoji ? 'active' : ''}" onclick="selectSnackEmoji('${em}')">${em}</button>
       `).join('');
     }
 
-    function pickSnackEmoji(em) {
+    function selectSnackEmoji(em) {
       selectedSnackEmoji = em;
       renderSnackEmojiGrid();
-    }
-
-    function handleAdminSnackPhoto(event) {
-      const file = event.target.files && event.target.files[0];
-      event.target.value = '';
-      if (!file) return;
-
-      if (!getApiKey()) {
-        showToast('설정 탭에서 Gemini API 키를 먼저 입력해 주세요.');
-        return;
-      }
-
-      const btn = document.getElementById('admin-ai-photo-btn');
-      btn.textContent = 'AI 분석 중...';
-
-      resizeImageFile(file, 512, async (dataUrl, base64, mimeType) => {
-        try {
-          const prompt = '이 사진 속 과자/간식의 한국어 이름과 특징 키워드(브랜드, 봉지 색깔, 맛 등 쉼표 구분)를 JSON으로 답하세요. 형식: {"snackName":"이름","keywords":"키워드"}';
-          const res = await callGeminiAPI(prompt, base64, mimeType);
-          if (res && res.snackName) document.getElementById('snack-name-input').value = res.snackName;
-          if (res && res.keywords) document.getElementById('snack-keywords-input').value = res.keywords;
-          showToast('AI가 과자 정보를 입력했습니다.');
-        } catch (err) {
-          showToast('AI 자동 입력에 실패했습니다. 직접 입력해 주세요.');
-        } finally {
-          btn.textContent = '📸 사진으로 과자 이름 자동 입력 (AI)';
-        }
-      });
     }
 
     function saveSnackModal() {
       const name = document.getElementById('snack-name-input').value.trim();
       const keywords = document.getElementById('snack-keywords-input').value.trim();
-      const price = parseInt(document.getElementById('snack-price-input').value, 10);
-
+      const price = Math.max(1, parseInt(document.getElementById('snack-price-input').value, 10) || 1);
       if (!name) {
-        showToast('간식 이름을 입력해 주세요.');
+        showToast('간식 이름을 입력하세요.');
         return;
       }
-      if (isNaN(price) || price < 1) {
-        showToast('포인트는 1P 이상 입력해 주세요.');
-        return;
-      }
-
       if (editingSnackId) {
         const sn = state.snacks.find(s => s.id === editingSnackId);
         if (sn) {
@@ -2912,56 +2745,85 @@ ${snackListStr}
           sn.price = price;
           sn.emoji = selectedSnackEmoji;
         }
-        showToast('간식이 수정되었습니다.');
       } else {
         state.snacks.push({
           id: 'sn_' + Date.now(),
-          name: name,
-          keywords: keywords,
-          price: price,
+          name,
+          keywords,
+          price,
           emoji: selectedSnackEmoji
         });
-        showToast('새 간식이 등록되었습니다.');
       }
-
       saveState();
       closeSnackModal();
       renderAdminSnacks();
       renderSimulatorChips();
+      showToast('간식이 저장되었습니다.');
     }
 
-    function deleteSnack(id) {
-      const sn = state.snacks.find(s => s.id === id);
+    function deleteSnack(snackId) {
+      const sn = state.snacks.find(s => s.id === snackId);
       if (!sn) return;
       openConfirmModal(
         '간식 삭제',
-        `"${sn.name}" 간식을 삭제하시겠습니까?`,
-        '삭제',
+        `'${sn.name}' 간식을 삭제하시겠습니까?`,
+        '삭제하기',
         'btn-danger',
         () => {
-          state.snacks = state.snacks.filter(s => s.id !== id);
+          state.snacks = state.snacks.filter(s => s.id !== snackId);
           saveState();
           renderAdminSnacks();
           renderSimulatorChips();
-          showToast('간식이 삭제되었습니다.');
+          showToast('삭제되었습니다.');
         }
       );
     }
 
-    /* ==========================================================================
-       관리자 모드: 학생·포인트 관리
-       ========================================================================== */
-    function selectAdminGrade(grade) {
-      selectedAdminGrade = grade;
-      renderAdminStudents();
+    async function handleAdminSnackPhoto(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        showToast('설정 탭에서 Gemini API 키를 먼저 등록하세요.');
+        return;
+      }
+      const btn = document.getElementById('admin-ai-photo-btn');
+      btn.textContent = 'AI 분석 중...';
+      resizeImageFile(file, 512, async (_, base64, mimeType) => {
+        try {
+          const res = await callGeminiAPI(apiKey, {
+            contents: [{
+              role: 'user',
+              parts: [
+                { text: '이 과자의 한국어 제품명과 특징 키워드(브랜드, 봉지색, 맛 등 쉼표 구분)를 JSON으로 반환하세요: {"name":"제품명","keywords":"키워드"}' },
+                { inlineData: { mimeType, data: base64 } }
+              ]
+            }],
+            generationConfig: {
+              responseMimeType: 'application/json',
+              temperature: 0.1
+            }
+          });
+          if (res?.name) document.getElementById('snack-name-input').value = res.name;
+          if (res?.keywords) document.getElementById('snack-keywords-input').value = res.keywords;
+          showToast('과자 이름이 자동 입력되었습니다.');
+        } catch (err) {
+          showToast('AI 자동 입력에 실패했습니다. 직접 입력해 주세요.');
+        } finally {
+          btn.textContent = '📸 사진으로 과자 이름 자동 입력 (AI)';
+        }
+      });
     }
 
+    /* ==========================================================================
+       관리자: 학생·포인트 관리 + 차감 사유 + 학생 관리 기록 + 일괄 작업
+       ========================================================================== */
     function renderAdminStudents() {
-      renderGradeButtons('admin-grade-grid', selectedAdminGrade, 'selectAdminGrade');
-      const list = state.students.filter(st => st.grade === selectedAdminGrade);
-
+      const box = document.getElementById('admin-student-list');
+      const list = state.students.filter(s => s.grade === adminGrade);
       const countEl = document.getElementById('admin-student-count');
-      if (countEl) countEl.textContent = `${selectedAdminGrade} 학생 (${list.length}명)`;
+      if (countEl) countEl.textContent = `${adminGrade} · 총 ${list.length}명`;
 
       const sortBtn = document.getElementById('student-sort-btn');
       if (sortBtn) {
@@ -2969,7 +2831,7 @@ ${snackListStr}
           sortBtn.textContent = '가나다순 (ㄱ→ㅎ)';
           sortBtn.classList.add('active');
         } else if (studentSortOrder === 'desc') {
-          sortBtn.textContent = '가나다 역순 (ㅎ→ㄱ)';
+          sortBtn.textContent = '가나다역순 (ㅎ→ㄱ)';
           sortBtn.classList.add('active');
         } else {
           sortBtn.textContent = '가나다순 정렬';
@@ -2977,64 +2839,55 @@ ${snackListStr}
         }
       }
 
-      const box = document.getElementById('admin-student-list');
       if (!list.length) {
-        box.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">이 학년에 등록된 학생이 없습니다.</div>`;
+        box.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">등록된 학생이 없습니다.</div>`;
         return;
       }
       box.innerHTML = list.map(st => `
-        <div class="list-row">
-          <div>
-            <div style="font-size:15px; font-weight:800;">${escapeHtml(st.name)}</div>
-            <div style="font-size:14px; font-weight:800; color:var(--success);">${st.points}P</div>
+        <div class="card" style="margin-bottom:8px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+            <div>
+              <div style="font-size:16px; font-weight:900;">${escapeHtml(st.name)}</div>
+              <div style="font-size:15px; font-weight:900; color:var(--success);">${st.points}P</div>
+            </div>
+            <div style="display:flex; gap:6px;">
+              <button type="button" class="btn btn-secondary btn-sm" onclick="openStudentModal('${st.id}')">수정</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">삭제</button>
+            </div>
           </div>
-          <div style="display:flex; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
-            <button type="button" class="btn btn-sky btn-sm" onclick="quickPoint('${st.id}', 1)">+1P 적립</button>
-            <button type="button" class="btn btn-yellow btn-sm" onclick="openDeductReasonModal('${st.id}')">차감</button>
-            <button type="button" class="btn btn-secondary btn-sm" onclick="openStudentModal('${st.id}')">수정</button>
-            <button type="button" class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">삭제</button>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button type="button" class="btn btn-sky" style="padding:10px; font-size:13px;" onclick="quickChangePoints('${st.id}', 1)">+1P 적립</button>
+            <button type="button" class="btn btn-yellow" style="padding:10px; font-size:13px;" onclick="openDeductReasonModal('${st.id}')">차감</button>
           </div>
         </div>
       `).join('');
     }
 
-    function quickPoint(studentId, delta) {
+    function sortStudentsAlphabetically() {
+      studentSortOrder = studentSortOrder === 'asc' ? 'desc' : 'asc';
+      const dir = studentSortOrder === 'asc' ? 1 : -1;
+      state.students.sort((a, b) => a.name.localeCompare(b.name, 'ko') * dir);
+      saveState();
+      renderAdminStudents();
+      showToast(studentSortOrder === 'asc' ? '전체 학생을 가나다순(ㄱ→ㅎ)으로 정렬했습니다.' : '전체 학생을 가나다역순(ㅎ→ㄱ)으로 정렬했습니다.');
+    }
+
+    function quickChangePoints(studentId, delta) {
       const st = state.students.find(s => s.id === studentId);
       if (!st) return;
       st.points = Math.max(0, st.points + delta);
       saveState();
       renderAdminStudents();
+      showToast(`${st.name} 학생 ${delta > 0 ? `+${delta}P` : `${delta}P`} (현재 ${st.points}P)`);
     }
 
-    // 학생 목록 가나다순 정렬 (전체 학년 학생 목록 정렬 후 저장)
-    function sortStudentsAlphabetically() {
-      if (!state.students.length) {
-        showToast('정렬할 학생이 없습니다.');
-        return;
-      }
-      studentSortOrder = studentSortOrder === 'asc' ? 'desc' : 'asc';
-      state.students.sort((a, b) => {
-        const cmp = a.name.localeCompare(b.name, 'ko');
-        return studentSortOrder === 'asc' ? cmp : -cmp;
-      });
-      saveState();
-      renderAdminStudents();
-      showToast(studentSortOrder === 'asc'
-        ? '학생을 가나다순(ㄱ→ㅎ)으로 정렬했습니다.'
-        : '학생을 가나다 역순(ㅎ→ㄱ)으로 정렬했습니다.');
-    }
-
-    // 포인트 차감 사유 선택 모달
+    /* 차감 사유 선택 및 기록 저장 */
     function openDeductReasonModal(studentId) {
       const st = state.students.find(s => s.id === studentId);
       if (!st) return;
       deductingStudentId = studentId;
-      document.getElementById('deduct-student-info').textContent =
-        `${st.name} (${st.grade}) · 현재 ${st.points}P`;
-      const dateInput = document.getElementById('deduct-date-input');
-      if (dateInput) {
-        dateInput.value = formatInputDate(new Date());
-      }
+      document.getElementById('deduct-student-info').textContent = `${st.grade} ${st.name} · 현재 보유 ${st.points}P`;
+      document.getElementById('deduct-date-input').value = toIsoDateString(new Date());
       document.getElementById('deduct-reason-modal').classList.remove('hidden');
     }
 
@@ -3043,43 +2896,40 @@ ${snackListStr}
       document.getElementById('deduct-reason-modal').classList.add('hidden');
     }
 
-    function applyDeductReason(reason, amount) {
+    function applyDeductReason(reason, deductPts) {
       const st = state.students.find(s => s.id === deductingStudentId);
       if (!st) {
         closeDeductReasonModal();
         return;
       }
+      const pickedIso = document.getElementById('deduct-date-input').value || toIsoDateString(new Date());
       const now = new Date();
-      const dateInput = document.getElementById('deduct-date-input');
-      const selectedYmd = (dateInput && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value))
-        ? dateInput.value
-        : formatInputDate(now);
-      const [y, m, d] = selectedYmd.split('-').map(n => parseInt(n, 10));
-      const logTimestamp = new Date(y, m - 1, d, now.getHours(), now.getMinutes(), now.getSeconds()).getTime();
-      const logDateStr = formatSystemDateFromYmd(selectedYmd);
-
-      st.points = Math.max(0, st.points - amount);
+      st.points = Math.max(0, st.points - deductPts);
       if (!Array.isArray(state.deductionLogs)) state.deductionLogs = [];
       state.deductionLogs.unshift({
-        id: 'dl_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        timestamp: logTimestamp,
-        dateKey: selectedYmd,
-        dateStr: logDateStr,
+        id: 'log_' + Date.now(),
+        timestamp: now.getTime(),
+        isoDate: pickedIso,
+        dateStr: isoToShortDate(pickedIso),
         studentId: st.id,
         studentName: st.name,
         grade: st.grade,
         reason: reason,
-        points: amount
+        points: deductPts
       });
       saveState();
       closeDeductReasonModal();
       renderAdminStudents();
-      showToast(`${st.name} · ${logDateStr} ${reason} (-${amount}P) 차감 완료`);
+      showToast(`${st.name} 학생 [${reason}] -${deductPts}P 차감 (현재 ${st.points}P)`);
     }
 
-    // 학생 관리 (학년별 필터 & 날짜/학생 가나다별 정렬)
+    /* 학생 관리 모달 (차감 기록 학년별 필터 & 날짜/학생 정렬) */
     function openStudentManageModal() {
-      renderStudentManageLogs();
+      deductionLogSort = 'date-desc';
+      deductionLogGrade = 'ALL';
+      updateLogGradeFilterUI();
+      updateLogSortButtons();
+      renderDeductionLogs();
       document.getElementById('student-manage-modal').classList.remove('hidden');
     }
 
@@ -3089,242 +2939,211 @@ ${snackListStr}
 
     function setDeductionLogGrade(grade) {
       deductionLogGrade = grade;
-      renderStudentManageLogs();
+      updateLogGradeFilterUI();
+      renderDeductionLogs();
+    }
+
+    function updateLogGradeFilterUI() {
+      const allBtn = document.getElementById('log-grade-all-btn');
+      if (allBtn) allBtn.classList.toggle('active', deductionLogGrade === 'ALL');
+
+      const grid = document.getElementById('log-grade-grid');
+      if (grid) {
+        grid.innerHTML = GRADES.map(g => `
+          <button type="button" class="log-grade-btn ${deductionLogGrade === g ? 'active' : ''}" onclick="setDeductionLogGrade('${g}')">${g}</button>
+        `).join('');
+      }
     }
 
     function setDeductionLogSort(order) {
       deductionLogSort = order;
-      renderStudentManageLogs();
+      updateLogSortButtons();
+      renderDeductionLogs();
     }
 
-    function renderStudentManageGradeFilter() {
-      const allBtn = document.getElementById('log-grade-all-btn');
-      if (allBtn) {
-        allBtn.classList.toggle('active', deductionLogGrade === 'ALL');
-      }
-      const grid = document.getElementById('log-grade-grid');
-      if (!grid) return;
-      grid.innerHTML = GRADES.map(g => `
-        <button type="button" class="log-grade-btn ${deductionLogGrade === g ? 'active' : ''}" onclick="setDeductionLogGrade('${g}')">${g}</button>
-      `).join('');
+    function updateLogSortButtons() {
+      const descBtn = document.getElementById('log-sort-date-desc-btn');
+      const ascBtn = document.getElementById('log-sort-date-asc-btn');
+      const nameBtn = document.getElementById('log-sort-name-asc-btn');
+      if (descBtn) descBtn.classList.toggle('active', deductionLogSort === 'date-desc');
+      if (ascBtn) ascBtn.classList.toggle('active', deductionLogSort === 'date-asc');
+      if (nameBtn) nameBtn.classList.toggle('active', deductionLogSort === 'name-asc');
     }
 
-    function renderStudentManageLogs() {
-      renderStudentManageGradeFilter();
-
-      const allLogs = Array.isArray(state.deductionLogs) ? state.deductionLogs : [];
+    function renderDeductionLogs() {
+      const listEl = document.getElementById('student-manage-list');
+      const countEl = document.getElementById('student-manage-count');
+      const allLogs = Array.isArray(state.deductionLogs) ? [...state.deductionLogs] : [];
       const logs = deductionLogGrade === 'ALL'
-        ? [...allLogs]
-        : allLogs.filter(item => item.grade === deductionLogGrade);
+        ? allLogs
+        : allLogs.filter(log => log.grade === deductionLogGrade);
 
-      const sortMap = {
-        'date-desc': 'log-sort-date-desc-btn',
-        'date-asc': 'log-sort-date-asc-btn',
-        'name-asc': 'log-sort-name-asc-btn'
-      };
-      Object.keys(sortMap).forEach(key => {
-        const btn = document.getElementById(sortMap[key]);
-        if (btn) btn.classList.toggle('active', deductionLogSort === key);
-      });
+      if (countEl) {
+        const scopeLabel = deductionLogGrade === 'ALL' ? '전체 학년' : deductionLogGrade;
+        countEl.textContent = `${scopeLabel} · 총 ${logs.length}건`;
+      }
 
-      const scopeLabel = deductionLogGrade === 'ALL' ? '전체' : deductionLogGrade;
-      document.getElementById('student-manage-count').textContent = `${scopeLabel} · 총 ${logs.length}건`;
-
-      logs.sort((a, b) => {
-        const keyA = getLogDateKey(a);
-        const keyB = getLogDateKey(b);
-        const timeA = a.timestamp || 0;
-        const timeB = b.timestamp || 0;
-
-        if (deductionLogSort === 'date-asc') {
-          return keyA.localeCompare(keyB) || (timeA - timeB);
-        }
-        if (deductionLogSort === 'name-asc') {
-          const gradeIdxA = GRADES.indexOf(a.grade);
-          const gradeIdxB = GRADES.indexOf(b.grade);
-          const normGradeA = gradeIdxA === -1 ? 999 : gradeIdxA;
-          const normGradeB = gradeIdxB === -1 ? 999 : gradeIdxB;
-
-          return (normGradeA - normGradeB)
-            || (a.studentName || '').localeCompare(b.studentName || '', 'ko')
-            || keyB.localeCompare(keyA)
-            || (timeB - timeA);
-        }
-        return keyB.localeCompare(keyA) || (timeB - timeA);
-      });
-
-      const box = document.getElementById('student-manage-list');
       if (!logs.length) {
-        const emptyText = deductionLogGrade === 'ALL'
-          ? '아직 차감 기록이 없습니다.<br/>학생 옆의 [차감] 버튼으로 사유를 선택하면 여기에 기록됩니다.'
-          : `${escapeHtml(deductionLogGrade)} 학년의 차감 기록이 없습니다.`;
-        box.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:13px; padding:32px 12px;">${emptyText}</div>`;
+        const emptyMsg = deductionLogGrade === 'ALL'
+          ? '기록된 차감 내역이 없습니다.'
+          : `${deductionLogGrade} 학생의 차감 내역이 없습니다.`;
+        listEl.innerHTML = `<div style="text-align:center; color:var(--muted); padding:36px 12px; font-size:13.5px;">${emptyMsg}</div>`;
         return;
       }
 
-      box.innerHTML = logs.map(item => `
-        <div class="log-item">
-          <div style="min-width:0;">
-            <span class="log-date-tag">${escapeHtml(item.dateStr || '')}</span>
-            <div style="font-size:14px; font-weight:800; color:var(--text);">
-              ${escapeHtml(item.studentName)} <span style="font-size:12px; font-weight:700; color:var(--muted);">(${escapeHtml(item.grade || '')})</span>
+      logs.sort((a, b) => {
+        const isoA = getLogIsoDate(a);
+        const isoB = getLogIsoDate(b);
+        if (deductionLogSort === 'name-asc') {
+          const gradeIdxA = GRADES.indexOf(a.grade || '');
+          const gradeIdxB = GRADES.indexOf(b.grade || '');
+          const rankA = gradeIdxA === -1 ? 999 : gradeIdxA;
+          const rankB = gradeIdxB === -1 ? 999 : gradeIdxB;
+          if (rankA !== rankB) return rankA - rankB;
+
+          const nameCmp = (a.studentName || '').localeCompare(b.studentName || '', 'ko');
+          if (nameCmp !== 0) return nameCmp;
+
+          if (isoA !== isoB) return isoB.localeCompare(isoA);
+          return (b.timestamp || 0) - (a.timestamp || 0);
+        }
+        if (isoA !== isoB) {
+          return deductionLogSort === 'date-desc'
+            ? isoB.localeCompare(isoA)
+            : isoA.localeCompare(isoB);
+        }
+        return deductionLogSort === 'date-desc'
+          ? (b.timestamp || 0) - (a.timestamp || 0)
+          : (a.timestamp || 0) - (b.timestamp || 0);
+      });
+
+      listEl.innerHTML = logs.map(log => {
+        const displayDate = isoToShortDate(getLogIsoDate(log));
+        return `
+          <div class="log-item">
+            <div style="min-width:0;">
+              <span class="log-date-tag">${escapeHtml(displayDate)}</span>
+              <div style="font-size:14.5px; font-weight:800; color:var(--text);">
+                ${escapeHtml(log.studentName)}
+                <span style="font-size:12px; font-weight:700; color:var(--muted);">(${escapeHtml(log.grade || '')})</span>
+              </div>
+              <div style="font-size:13px; font-weight:700; color:${log.points >= 3 ? 'var(--error)' : 'var(--warning)'}; margin-top:2px;">
+                사유: ${escapeHtml(log.reason)} (-${log.points}P)
+              </div>
             </div>
-            <div style="font-size:12px; font-weight:700; color:#B91C1C; margin-top:2px;">
-              ${escapeHtml(item.reason)} (-${item.points}P)
+            <div style="display:flex; gap:5px; flex-shrink:0;">
+              <button type="button" class="btn btn-secondary btn-sm" style="padding:6px 9px; font-size:12px;" onclick="openEditLogDateModal('${log.id}')">날짜 수정</button>
+              <button type="button" class="btn btn-danger btn-sm" style="padding:6px 9px; font-size:12px;" onclick="deleteDeductionLog('${log.id}')">삭제</button>
             </div>
           </div>
-          <div style="display:flex; gap:5px; flex-shrink:0;">
-            <button type="button" class="btn btn-secondary btn-sm" style="padding:6px 9px; font-size:12px;" onclick="openEditLogDateModal('${escapeHtml(item.id)}')">날짜 수정</button>
-            <button type="button" class="btn btn-outline btn-sm" style="padding:6px 9px; font-size:12px; color:var(--error); border-color:#FECACA; background:#FEF2F2;" onclick="deleteDeductionLog('${escapeHtml(item.id)}')">삭제</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
     function openEditLogDateModal(logId) {
-      if (!Array.isArray(state.deductionLogs)) return;
-      const item = state.deductionLogs.find(l => l.id === logId);
-      if (!item) return;
-
-      editingDeductionLogId = logId;
-      document.getElementById('edit-log-date-info').textContent =
-        `${item.studentName} (${item.grade || ''}) · ${item.reason} (-${item.points}P)`;
-      const input = document.getElementById('edit-log-date-input');
-      if (input) {
-        input.value = getLogDateKey(item);
-      }
+      const log = (state.deductionLogs || []).find(l => l.id === logId);
+      if (!log) return;
+      editingLogId = logId;
+      document.getElementById('edit-log-date-info').textContent = `${log.grade || ''} ${log.studentName} · ${log.reason} (-${log.points}P)`;
+      document.getElementById('edit-log-date-input').value = getLogIsoDate(log);
       document.getElementById('edit-log-date-modal').classList.remove('hidden');
     }
 
     function closeEditLogDateModal() {
-      editingDeductionLogId = null;
+      editingLogId = null;
       document.getElementById('edit-log-date-modal').classList.add('hidden');
     }
 
     function saveEditedLogDate() {
-      if (!Array.isArray(state.deductionLogs) || !editingDeductionLogId) {
+      const log = (state.deductionLogs || []).find(l => l.id === editingLogId);
+      if (!log) {
         closeEditLogDateModal();
         return;
       }
-      const item = state.deductionLogs.find(l => l.id === editingDeductionLogId);
-      const input = document.getElementById('edit-log-date-input');
-      if (!item || !input || !/^\d{4}-\d{2}-\d{2}$/.test(input.value)) {
+      const newIso = document.getElementById('edit-log-date-input').value;
+      if (!newIso || !/^\d{4}-\d{2}-\d{2}$/.test(newIso)) {
         showToast('올바른 날짜를 선택해 주세요.');
         return;
       }
-
-      const newYmd = input.value;
-      const [y, m, d] = newYmd.split('-').map(n => parseInt(n, 10));
-      const prevDate = new Date(item.timestamp || Date.now());
-      item.dateKey = newYmd;
-      item.dateStr = formatSystemDateFromYmd(newYmd);
-      item.timestamp = new Date(
-        y,
-        m - 1,
-        d,
-        prevDate.getHours(),
-        prevDate.getMinutes(),
-        prevDate.getSeconds()
-      ).getTime();
-
+      log.isoDate = newIso;
+      log.dateStr = isoToShortDate(newIso);
       saveState();
       closeEditLogDateModal();
-      renderStudentManageLogs();
-      showToast(`차감 날짜가 ${item.dateStr}(으)로 수정되었습니다.`);
+      renderDeductionLogs();
+      showToast(`날짜가 ${log.dateStr}(으)로 수정되었습니다.`);
     }
 
     function deleteDeductionLog(logId) {
-      if (!Array.isArray(state.deductionLogs)) return;
-      state.deductionLogs = state.deductionLogs.filter(l => l.id !== logId);
+      state.deductionLogs = (state.deductionLogs || []).filter(l => l.id !== logId);
       saveState();
-      renderStudentManageLogs();
+      renderDeductionLogs();
       showToast('차감 기록이 삭제되었습니다.');
     }
 
-    // 커스텀 확인 모달 (전 학생 +3P / 학년 UP / 포인트 초기화 / 삭제 등)
-    function openConfirmModal(title, message, okText, okBtnClass, callback) {
-      document.getElementById('confirm-modal-title').textContent = title;
-      document.getElementById('confirm-modal-message').textContent = message;
-      const okBtn = document.getElementById('confirm-modal-ok-btn');
-      okBtn.textContent = okText || '확인';
-      okBtn.className = 'btn ' + (okBtnClass || 'btn-primary');
-      confirmModalCallback = callback;
-      document.getElementById('confirm-modal').classList.remove('hidden');
-    }
-
-    function closeConfirmModal() {
-      confirmModalCallback = null;
-      document.getElementById('confirm-modal').classList.add('hidden');
-    }
-
-    function executeConfirmAction() {
-      const cb = confirmModalCallback;
-      closeConfirmModal();
-      if (typeof cb === 'function') cb();
-    }
-
     function confirmAddPointsAllStudents(delta) {
-      const totalCount = state.students.length;
-      if (totalCount === 0) {
+      if (!state.students.length) {
         showToast('등록된 학생이 없습니다.');
         return;
       }
       openConfirmModal(
         `전 학생 +${delta}P 일괄 적립`,
-        `모든 학년의 전체 학생 ${totalCount}명에게\n+${delta}P를 일괄 지급하시겠습니까?`,
-        `+${delta}P 지급`,
+        `등록된 전체 학생 ${state.students.length}명에게 모두 +${delta}P를 지급하시겠습니까?`,
+        `전 학생 +${delta}P 지급`,
         'btn-success',
         () => {
           state.students.forEach(st => {
-            st.points = Math.max(0, st.points + delta);
+            st.points += delta;
           });
           saveState();
           renderAdminStudents();
-          showToast(`전 학생 ${totalCount}명에게 +${delta}P가 지급되었습니다.`);
+          showToast(`전체 학생 ${state.students.length}명에게 +${delta}P가 적립되었습니다.`);
         }
       );
     }
 
     function confirmUpgradeAllGrades() {
-      if (state.students.length === 0) {
+      if (!state.students.length) {
         showToast('등록된 학생이 없습니다.');
         return;
       }
-      const seniorCount = state.students.filter(st => st.grade === '고3').length;
-      const promoteCount = state.students.length - seniorCount;
+      const gradCount = state.students.filter(s => s.grade === '고3').length;
+      const moveCount = state.students.length - gradCount;
 
       openConfirmModal(
-        '전체 학생 학년 UP',
-        `모든 학생이 1학년씩 진급합니다.\n• 진급 대상: ${promoteCount}명 (예: 초6→중1, 중3→고1)\n• 고3 졸업(자동 삭제): ${seniorCount}명\n\n진행하시겠습니까?`,
+        '🎓 전체 학년 UP (진급 및 졸업 처리)',
+        `모든 학생이 1학년씩 진급합니다.\n• 진급 대상: ${moveCount}명 (초1→초2 ... 고2→고3)\n• 졸업(삭제) 대상: 고3 학생 ${gradCount}명\n\n진행하시겠습니까?`,
         '학년 UP 실행',
         'btn-warning',
         () => {
-          state.students = state.students
-            .filter(st => st.grade !== '고3')
-            .map(st => {
-              const idx = GRADES.indexOf(st.grade);
-              const nextGrade = (idx >= 0 && idx < GRADES.length - 1) ? GRADES[idx + 1] : st.grade;
-              return { ...st, grade: nextGrade };
-            });
+          const updated = [];
+          state.students.forEach(st => {
+            const idx = GRADES.indexOf(st.grade);
+            if (idx === -1) {
+              updated.push(st);
+            } else if (idx < GRADES.length - 1) {
+              st.grade = GRADES[idx + 1];
+              updated.push(st);
+            }
+          });
+          state.students = updated;
           saveState();
           renderAdminStudents();
-          showToast(`학년 UP 완료! (${promoteCount}명 진급, 고3 ${seniorCount}명 삭제)`);
+          showToast(`학년 UP 완료! (${moveCount}명 진급, 고3 ${gradCount}명 졸업 삭제)`);
         }
       );
     }
 
     function confirmResetAllPoints() {
-      const totalCount = state.students.length;
-      const logCount = Array.isArray(state.deductionLogs) ? state.deductionLogs.length : 0;
-      const txCount = Array.isArray(state.transactions) ? state.transactions.length : 0;
-      if (totalCount === 0 && logCount === 0 && txCount === 0) {
-        showToast('초기화할 학생 및 기록이 없습니다.');
+      const logCount = (state.deductionLogs || []).length;
+      const txCount = (state.transactions || []).length;
+      if (!state.students.length && logCount === 0 && txCount === 0) {
+        showToast('초기화할 데이터가 없습니다.');
         return;
       }
       openConfirmModal(
-        '전체 포인트 및 기록 초기화',
-        `등록된 전체 학생 ${totalCount}명의 보유 포인트를 0P로 초기화하고,\n학생 관리 차감 기록(${logCount}건)과 최근 거래 내역(${txCount}건)도 모두 삭제하시겠습니까?\n(이 작업은 되돌릴 수 없습니다.)`,
-        '모두 초기화',
+        '전 학생 포인트 및 내역 초기화',
+        `전체 학생 ${state.students.length}명의 보유 포인트를 모두 0P로 초기화하고,\n학생 관리 차감 기록(${logCount}건)과 최근 거래 내역(${txCount}건)도 함께 삭제합니다.\n\n초기화하시겠습니까?`,
+        '초기화 실행',
         'btn-muted-red',
         () => {
           state.students.forEach(st => {
@@ -3334,24 +3153,44 @@ ${snackListStr}
           state.transactions = [];
           saveState();
           renderAdminStudents();
-          showToast('학생 포인트(0P), 차감 기록, 결제 내역이 모두 초기화되었습니다.');
+          showToast(`전 학생 0P, 차감 기록(${logCount}건) 및 거래 내역(${txCount}건)이 초기화되었습니다.`);
         }
       );
     }
 
-    function openStudentModal(id) {
-      editingStudentId = id || null;
-      const existing = id ? state.students.find(s => s.id === id) : null;
+    function openConfirmModal(title, message, okText, okBtnClass, actionFn) {
+      document.getElementById('confirm-modal-title').textContent = title;
+      document.getElementById('confirm-modal-message').textContent = message;
+      const okBtn = document.getElementById('confirm-modal-ok-btn');
+      okBtn.textContent = okText;
+      okBtn.className = 'btn ' + okBtnClass;
+      pendingConfirmAction = actionFn;
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
 
-      const select = document.getElementById('student-grade-select');
-      select.innerHTML = GRADES.map(g => `<option value="${g}">${g}</option>`).join('');
+    function closeConfirmModal() {
+      pendingConfirmAction = null;
+      document.getElementById('confirm-modal').classList.add('hidden');
+    }
 
-      document.getElementById('student-modal-title').textContent = existing ? '학생 수정' : '학생 추가';
+    function executeConfirmAction() {
+      const fn = pendingConfirmAction;
+      closeConfirmModal();
+      if (typeof fn === 'function') fn();
+    }
+
+    function openStudentModal(studentId = null) {
+      editingStudentId = studentId;
+      const existing = studentId ? state.students.find(s => s.id === studentId) : null;
+      document.getElementById('student-modal-title').textContent = existing ? '학생 정보 수정' : '학생 추가';
       document.getElementById('student-name-input').value = existing ? existing.name : '';
-      select.value = existing ? existing.grade : selectedAdminGrade;
-      // 신규 학생 등록 시 기본 포인트는 0P
-      document.getElementById('student-points-input').value = existing ? existing.points : 0;
 
+      const sel = document.getElementById('student-grade-select');
+      sel.innerHTML = GRADES.map(g => `<option value="${g}">${g}</option>`).join('');
+      sel.value = existing ? existing.grade : adminGrade;
+
+      // 신규 학생 추가 시 기본 포인트 0P
+      document.getElementById('student-points-input').value = existing ? existing.points : 0;
       document.getElementById('student-modal').classList.remove('hidden');
     }
 
@@ -3362,17 +3201,11 @@ ${snackListStr}
     function saveStudentModal() {
       const name = document.getElementById('student-name-input').value.trim();
       const grade = document.getElementById('student-grade-select').value;
-      const points = parseInt(document.getElementById('student-points-input').value, 10);
-
+      const points = Math.max(0, parseInt(document.getElementById('student-points-input').value, 10) || 0);
       if (!name) {
-        showToast('학생 이름을 입력해 주세요.');
+        showToast('학생 이름을 입력하세요.');
         return;
       }
-      if (isNaN(points) || points < 0) {
-        showToast('포인트는 0P 이상 입력해 주세요.');
-        return;
-      }
-
       if (editingStudentId) {
         const st = state.students.find(s => s.id === editingStudentId);
         if (st) {
@@ -3380,72 +3213,47 @@ ${snackListStr}
           st.grade = grade;
           st.points = points;
         }
-        showToast('학생 정보가 수정되었습니다.');
       } else {
-        state.students.push({
-          id: 'st_' + Date.now(),
-          name: name,
-          grade: grade,
-          points: points
-        });
-        showToast('새 학생이 추가되었습니다.');
+        state.students.push({ id: 'st_' + Date.now(), name, grade, points });
+        if (studentSortOrder === 'asc' || studentSortOrder === 'desc') {
+          const dir = studentSortOrder === 'asc' ? 1 : -1;
+          state.students.sort((a, b) => a.name.localeCompare(b.name, 'ko') * dir);
+        }
       }
-
-      selectedAdminGrade = grade;
+      adminGrade = grade;
       saveState();
       closeStudentModal();
+      renderGradeGrid('admin-grade-grid', adminGrade, (g) => {
+        adminGrade = g;
+        renderAdminStudents();
+      });
       renderAdminStudents();
+      showToast('학생 정보가 저장되었습니다.');
     }
 
-    function deleteStudent(id) {
-      const st = state.students.find(s => s.id === id);
+    function deleteStudent(studentId) {
+      const st = state.students.find(s => s.id === studentId);
       if (!st) return;
       openConfirmModal(
         '학생 삭제',
-        `"${st.name}" (${st.grade}) 학생을 삭제하시겠습니까?`,
-        '삭제',
+        `${st.grade} ${st.name} 학생을 삭제하시겠습니까?`,
+        '삭제하기',
         'btn-danger',
         () => {
-          state.students = state.students.filter(s => s.id !== id);
+          state.students = state.students.filter(s => s.id !== studentId);
           saveState();
           renderAdminStudents();
-          showToast('학생이 삭제되었습니다.');
+          showToast('삭제되었습니다.');
         }
       );
     }
 
     /* ==========================================================================
-       관리자 설정: API, PIN, 백업/복원
+       설정 (API 키 저장/테스트, PIN 변경, 백업/복원)
        ========================================================================== */
-    function renderAdminSettings() {
-      const keyInput = document.getElementById('api-key-input');
-      keyInput.value = getApiKey();
-      keyInput.type = 'password';
-      const toggleBtn = document.getElementById('toggle-api-key-btn');
-      if (toggleBtn) toggleBtn.textContent = '보기';
-
-      const prefSelect = document.getElementById('model-pref-select');
-      const savedPref = getModelPref();
-      const hasOption = Array.from(prefSelect.options).some(opt => opt.value === savedPref);
-      prefSelect.value = hasOption ? savedPref : 'auto';
-
-      const verified = getVerifiedModel();
-      const box = document.getElementById('api-test-result');
-      if (box) {
-        if (getApiKey() && verified) {
-          box.className = 'api-test-box success';
-          box.innerHTML = `✅ 최근 연결 확인 모델: <b>${escapeHtml(verified)}</b>`;
-        } else {
-          box.className = 'api-test-box hidden';
-          box.innerHTML = '';
-        }
-      }
-    }
-
     function toggleApiKeyVisibility() {
       const input = document.getElementById('api-key-input');
       const btn = document.getElementById('toggle-api-key-btn');
-      if (!input || !btn) return;
       if (input.type === 'password') {
         input.type = 'text';
         btn.textContent = '숨김';
@@ -3455,282 +3263,257 @@ ${snackListStr}
       }
     }
 
-    function saveApiSettings(silent) {
-      const keyInput = document.getElementById('api-key-input');
-      const key = (keyInput.value || '').replace(/\s+/g, '').trim();
+    function showApiTestResult(type, message) {
+      const box = document.getElementById('api-test-result');
+      box.className = `api-test-box ${type}`;
+      box.textContent = message;
+      box.classList.remove('hidden');
+    }
+
+    function hideApiTestResult() {
+      const box = document.getElementById('api-test-result');
+      if (box) box.classList.add('hidden');
+    }
+
+    function saveApiSettings() {
+      const key = document.getElementById('api-key-input').value.trim();
       const pref = document.getElementById('model-pref-select').value;
       const prevKey = getApiKey();
       const prevPref = getModelPref();
 
-      keyInput.value = key;
       localStorage.setItem(API_KEY_STORAGE, key);
       localStorage.setItem(MODEL_PREF_STORAGE, pref);
       if (key !== prevKey || pref !== prevPref) {
         localStorage.removeItem(VERIFIED_MODEL_STORAGE);
       }
       updateApiBanner();
-      if (!silent) {
-        const box = document.getElementById('api-test-result');
-        if (box) box.classList.add('hidden');
-        showToast('API 설정이 저장되었습니다.');
-      }
-      return key;
-    }
-
-    async function discoverAvailableFlashModels(apiKey, signal) {
-      try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
-          signal: signal
-        });
-        if (!res.ok) return [];
-        const data = await res.json();
-        const models = Array.isArray(data.models) ? data.models : [];
-        const filtered = models
-          .filter(m =>
-            m && typeof m.name === 'string' &&
-            Array.isArray(m.supportedGenerationMethods) &&
-            m.supportedGenerationMethods.includes('generateContent') &&
-            /flash/i.test(m.name) &&
-            !/tts|image|audio|live|transcribe|omni|computer-use|robotics|thinking-exp|gemini-1\.|gemini-2\.0/i.test(m.name)
-          )
-          .map(m => m.name.replace(/^models\//, ''));
-        filtered.sort((a, b) => {
-          const aLite = /lite/i.test(a) ? 0 : 1;
-          const bLite = /lite/i.test(b) ? 0 : 1;
-          return aLite - bLite;
-        });
-        return filtered;
-      } catch (e) {
-        return [];
-      }
+      showToast('API 설정이 저장되었습니다.');
     }
 
     async function saveAndTestApiSettings() {
-      const key = saveApiSettings(true);
-      const box = document.getElementById('api-test-result');
-      const testBtn = document.getElementById('api-test-btn');
-
+      saveApiSettings();
+      const key = getApiKey();
       if (!key) {
-        box.className = 'api-test-box error';
-        box.innerHTML = '❌ API 키를 먼저 입력해 주세요.<br/>Google AI Studio에서 발급받은 <b>AIza...</b> 키를 붙여넣으면 됩니다.';
-        showToast('API 키를 입력해 주세요.');
+        showApiTestResult('error', '❌ Gemini API 키를 입력해 주세요.');
         return;
       }
 
+      const testBtn = document.getElementById('api-test-btn');
       testBtn.disabled = true;
       testBtn.textContent = '테스트 중...';
-      box.className = 'api-test-box loading';
-      box.innerHTML = '⏳ API 키 유효성 확인 및 가장 빠른 모델을 찾는 중입니다...';
+      showApiTestResult('loading', '⏳ Gemini 서버에 연결하여 사용 가능한 모델을 확인하는 중...');
 
-      const pref = getModelPref();
-      const discovered = await discoverAvailableFlashModels(key);
-      const candidates = [];
-      if (pref !== 'auto') candidates.push(pref);
-      FALLBACK_MODELS.forEach(m => { if (!candidates.includes(m)) candidates.push(m); });
-      discovered.forEach(m => { if (!candidates.includes(m)) candidates.push(m); });
+      const startTime = Date.now();
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 8000);
 
-      let lastStatus = 0;
-      let lastMessage = '';
+      try {
+        const res = await callGeminiAPI(key, {
+          contents: [{
+            role: 'user',
+            parts: [{ text: 'JSON으로만 답하세요: {"ok": true}' }]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0
+          }
+        }, controller.signal);
 
-      for (const model of candidates) {
-        const startedAt = Date.now();
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
-        const genCfg = { temperature: 0 };
-        if (/^gemini-2\.5-flash/i.test(model)) {
-          genCfg.thinkingConfig = { thinkingBudget: 0 };
+        clearTimeout(timer);
+        const elapsed = ((Date.now() - startTime) / 1000).toFixed(2);
+        const connectedModel = getVerifiedModel() || getModelPref();
+        if (res && res.ok) {
+          showApiTestResult('success', `✅ 연결 성공! (${connectedModel} · 응답 ${elapsed}초)`);
+          showToast('API 연결 테스트에 성공했습니다!');
+        } else {
+          showApiTestResult('success', `✅ 응답 수신 완료 (${connectedModel} · ${elapsed}초)`);
         }
-
-        try {
-          const res = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: 'Reply with OK only.' }] }],
-              generationConfig: genCfg
-            })
-          });
-
-          if (res.ok) {
-            const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(2);
-            localStorage.setItem(VERIFIED_MODEL_STORAGE, model);
-            box.className = 'api-test-box success';
-            box.innerHTML = `✅ 연결 성공! (${elapsedSec}초)<br/>자동 적용 모델: <b>${escapeHtml(model)}</b><br/>이제 카메라로 과자를 찍으면 바로 인식됩니다.`;
-            showToast(`API 연결 성공 (${model})`);
-            testBtn.disabled = false;
-            testBtn.textContent = '⚡ 저장 & 연결 테스트';
-            return;
-          }
-
-          lastStatus = res.status;
-          try {
-            const errJson = await res.json();
-            lastMessage = (errJson && errJson.error && errJson.error.message) ? errJson.error.message : '';
-          } catch (e) {
-            lastMessage = '';
-          }
-
-          if (res.status === 401 || res.status === 403 || /API[_ ]?KEY|API key not valid/i.test(lastMessage)) {
-            break;
-          }
-        } catch (err) {
-          lastMessage = err && err.message ? err.message : '네트워크 연결 실패';
+      } catch (err) {
+        clearTimeout(timer);
+        const msg = String(err?.message || '');
+        if (err && err.name === 'AbortError') {
+          showApiTestResult('error', '❌ 응답 시간 초과 (8초). 네트워크 연결 상태를 확인해 주세요.');
+        } else if (msg.includes('400') || msg.includes('403') || msg.toLowerCase().includes('api key')) {
+          showApiTestResult('error', `❌ API 키 오류: 키가 유효하지 않거나 권한이 없습니다. (${msg})`);
+        } else if (msg.includes('429')) {
+          showApiTestResult('error', `❌ 사용량 한도 초과(429): 무료 할당량을 초과했습니다. 잠시 후 다시 시도하세요.`);
+        } else if (msg.includes('404')) {
+          showApiTestResult('error', `❌ 모델을 찾을 수 없음(404): 모델 우선순위를 '자동 선택'으로 두고 다시 테스트해 주세요.`);
+        } else {
+          showApiTestResult('error', `❌ 연결 실패: ${msg}`);
         }
+      } finally {
+        testBtn.disabled = false;
+        testBtn.textContent = '⚡ 저장 & 연결 테스트';
       }
-
-      let guide = '인터넷 연결과 API 키 상태를 확인해 주세요.';
-      if (lastStatus === 400 || lastStatus === 401 || lastStatus === 403 || /API[_ ]?KEY|API key not valid/i.test(lastMessage)) {
-        guide = 'API 키가 잘못되었거나 비활성화되었습니다. [보기]를 눌러 앞뒤 오타가 없는지 확인해 주세요.';
-      } else if (lastStatus === 429) {
-        guide = '무료 API 사용량 한도를 초과했습니다. 잠시 후 다시 시도하거나 새 프로젝트 API 키를 사용해 주세요.';
-      } else if (lastStatus === 404) {
-        guide = '선택한 모델을 찾을 수 없습니다. 인식 모델 우선순위를 [자동 선택]으로 두고 다시 테스트해 보세요.';
-      }
-
-      box.className = 'api-test-box error';
-      box.innerHTML = `❌ 연결 실패${lastStatus ? ` (HTTP ${lastStatus})` : ''}<br/>${guide}${lastMessage ? `<div style="margin-top:6px; font-size:11px; opacity:0.85; font-weight:600;">상세: ${escapeHtml(lastMessage)}</div>` : ''}`;
-      showToast('API 연결 테스트에 실패했습니다.');
-      testBtn.disabled = false;
-      testBtn.textContent = '⚡ 저장 & 연결 테스트';
     }
 
     function changeAdminPin() {
-      const newPin = document.getElementById('new-pin-input').value.trim();
-      if (!/^\d{4}$/.test(newPin)) {
-        showToast('PIN은 숫자 4자리로 입력해 주세요.');
+      const val = document.getElementById('new-pin-input').value.trim();
+      if (!/^\d{4}$/.test(val)) {
+        showToast('4자리 숫자로 입력하세요.');
         return;
       }
-      state.pin = newPin;
+      state.pin = val;
       saveState();
       document.getElementById('new-pin-input').value = '';
       showToast('관리자 PIN이 변경되었습니다.');
     }
 
     function buildBackupPayload() {
-      return {
-        ...state,
+      return JSON.stringify({
+        version: 2,
+        exportedAt: new Date().toISOString(),
+        data: state,
         apiKey: getApiKey(),
-        modelPref: getModelPref(),
-        exportedAt: new Date().toISOString()
-      };
+        modelPref: getModelPref()
+      });
     }
 
     function applyRestoredPayload(parsed) {
-      if (!parsed || !Array.isArray(parsed.students) || !Array.isArray(parsed.snacks)) {
+      const targetData = parsed && parsed.data ? parsed.data : parsed;
+      if (!targetData || !Array.isArray(targetData.snacks) || !Array.isArray(targetData.students)) {
         return false;
       }
+      const restoredTransactions = Array.isArray(targetData.transactions)
+        ? targetData.transactions.slice(0, MAX_TRANSACTIONS)
+        : [];
       state = {
-        pin: parsed.pin !== undefined ? parsed.pin : state.pin,
-        snacks: parsed.snacks,
-        students: parsed.students,
-        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
-        deductionLogs: Array.isArray(parsed.deductionLogs) ? parsed.deductionLogs : []
+        pin: targetData.pin !== undefined ? targetData.pin : state.pin,
+        snacks: targetData.snacks,
+        students: targetData.students,
+        transactions: restoredTransactions,
+        deductionLogs: Array.isArray(targetData.deductionLogs) ? targetData.deductionLogs : []
       };
       saveState();
 
       if (typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) {
         localStorage.setItem(API_KEY_STORAGE, parsed.apiKey.trim());
+        const apiInput = document.getElementById('api-key-input');
+        if (apiInput) apiInput.value = parsed.apiKey.trim();
       }
       if (typeof parsed.modelPref === 'string' && parsed.modelPref.trim()) {
         localStorage.setItem(MODEL_PREF_STORAGE, parsed.modelPref.trim());
+        const modelSel = document.getElementById('model-pref-select');
+        if (modelSel) modelSel.value = parsed.modelPref.trim();
       }
       updateApiBanner();
+      renderAdminSnacks();
+      renderAdminStudents();
       renderSimulatorChips();
       return true;
     }
 
-    // 토스프론트/WebView에서도 100% 작동하는 텍스트 백업 복사
     function copyBackupText() {
-      const textarea = document.getElementById('backup-text-area');
-      const jsonText = JSON.stringify(buildBackupPayload());
-      textarea.value = jsonText;
-      textarea.focus();
-      textarea.select();
+      const text = buildBackupPayload();
+      const area = document.getElementById('backup-text-area');
+      area.value = text;
+      area.focus();
+      area.select();
       try {
-        textarea.setSelectionRange(0, jsonText.length);
-      } catch (e) {}
-
-      let copied = false;
-      try {
-        copied = document.execCommand('copy');
-      } catch (e) {
-        copied = false;
-      }
-
-      if (copied) {
-        showToast('백업 텍스트가 복사되었습니다! 메모장·카톡에 붙여넣어 보관하세요.');
-      } else {
-        showToast('텍스트가 생성되었습니다. 위 입력창을 길게 눌러 전체 복사하세요.');
+        document.execCommand('copy');
+        showToast('백업 텍스트가 복사되었습니다! 메모장이나 카톡에 붙여넣어 보관하세요.');
+      } catch (_) {
+        showToast('위 칸에 생성된 백업 텍스트를 길게 눌러 전체 복사하세요.');
       }
     }
 
     function restoreFromBackupText() {
-      const textarea = document.getElementById('backup-text-area');
-      const raw = (textarea.value || '').trim();
+      const raw = document.getElementById('backup-text-area').value.trim();
       if (!raw) {
-        showToast('먼저 백업 텍스트를 위 입력창에 붙여넣어 주세요.');
+        showToast('복원할 백업 텍스트를 먼저 붙여넣어 주세요.');
         return;
       }
       try {
         const parsed = JSON.parse(raw);
-        if (applyRestoredPayload(parsed)) {
-          textarea.value = '';
-          showToast('백업 텍스트로 모든 데이터가 복원되었습니다!');
-          setAdminTab('students');
-        } else {
-          showToast('올바른 BPM Market 백업 텍스트가 아닙니다.');
+        if (!applyRestoredPayload(parsed)) {
+          showToast('올바른 백업 텍스트 형식이 아닙니다.');
+          return;
         }
-      } catch (err) {
-        showToast('백업 텍스트 형식이 올바르지 않습니다. 전체가 복사되었는지 확인하세요.');
+        document.getElementById('backup-text-area').value = '';
+        showToast(`복원 완료! (학생 ${state.students.length}명, 간식 ${state.snacks.length}개)`);
+      } catch (_) {
+        showToast('백업 텍스트가 손상되었거나 형식이 올바르지 않습니다.');
       }
     }
 
     function exportBackupJson() {
-      const blob = new Blob([JSON.stringify(buildBackupPayload(), null, 2)], { type: 'application/json' });
+      const payload = JSON.stringify(JSON.parse(buildBackupPayload()), null, 2);
+      const blob = new Blob([payload], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = `bpm-market-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
-      showToast('백업 파일이 저장되었습니다.');
+      URL.revokeObjectURL(url);
+      showToast('백업 파일을 내보냈습니다.');
     }
 
     function importBackupJson(event) {
-      const file = event.target.files && event.target.files[0];
+      const file = event.target.files?.[0];
+      event.target.value = '';
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = function(e) {
+      reader.onload = (e) => {
         try {
           const parsed = JSON.parse(e.target.result);
           if (applyRestoredPayload(parsed)) {
-            showToast('데이터가 성공적으로 복원되었습니다.');
-            setAdminTab('students');
+            showToast('백업 데이터를 복원했습니다.');
           } else {
-            showToast('올바른 BPM Market 백업 파일이 아닙니다.');
+            showToast('올바른 백업 파일이 아닙니다.');
           }
-        } catch (err) {
-          showToast('파일을 읽는 중 오류가 발생했습니다.');
+        } catch (_) {
+          showToast('올바른 백업 파일이 아닙니다.');
         }
       };
       reader.readAsText(file);
-      event.target.value = '';
     }
 
+    /* ==========================================================================
+       유틸리티
+       ========================================================================== */
     function adjustNumberInput(inputId, delta, minVal) {
       const el = document.getElementById(inputId);
-      if (!el) return;
-      const current = parseInt(el.value, 10);
-      const base = isNaN(current) ? minVal : current;
-      el.value = Math.max(minVal, base + delta);
+      const cur = parseInt(el.value, 10);
+      el.value = Math.max(minVal, (isNaN(cur) ? minVal : cur) + delta);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function renderSimulatorChips() {
+      const box = document.getElementById('simulator-chips');
+      box.innerHTML = state.snacks.map(sn => `
+        <button type="button" class="sim-chip" onclick="simulateSnackScan('${sn.id}')">${sn.emoji || '🍪'} ${escapeHtml(sn.name)} (${sn.price}P)</button>
+      `).join('') + `
+        <button type="button" class="sim-chip" style="border-color:#FDE047; background:#FEFCE8; color:#92400E;" onclick="simulateSnackScan('unknown')">⚠️ 미등록 간식 테스트</button>
+      `;
     }
 
     /* ==========================================================================
        초기 부팅
        ========================================================================== */
-    window.addEventListener('load', () => {
+    window.addEventListener('DOMContentLoaded', () => {
       updateApiBanner();
-      updateAdminSystemDate();
+      setScanMode('single');
       renderSimulatorChips();
-      initSwipeToDismissBanner();
-      initCamera();
+      setupAlertBannerSwipe();
+      startCamera();
     });
   </script>
 </body>
