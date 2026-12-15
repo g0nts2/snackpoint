@@ -1448,11 +1448,12 @@
           <div class="form-group">
             <label class="form-label">인식 모델 우선순위</label>
             <select id="model-pref-select" class="form-input">
-              <option value="auto">자동 선택 (추천 · 테스트로 확인된 빠른 모델 우선)</option>
-              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite (가장 빠름)</option>
-              <option value="gemini-2.5-flash">gemini-2.5-flash (정확도 균형)</option>
-              <option value="gemini-3-flash-preview">gemini-3-flash-preview (최신)</option>
-              <option value="gemini-2.0-flash">gemini-2.0-flash</option>
+              <option value="auto">자동 선택 (추천 · 사용 가능한 빠른 모델 자동 연결)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (가장 빠름 · 추천)</option>
+              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (경량 안정)</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash (정확도 균형)</option>
+              <option value="gemini-3.8-flash">gemini-3.8-flash (최신 고성능)</option>
+              <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
             </select>
           </div>
           <div style="display:grid; grid-template-columns:1fr 1.6fr; gap:8px;">
@@ -1674,13 +1675,19 @@
 
     const GRADES = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
     const EMOJIS = ['🍫', '🥔', '🦐', '🍬', '🍪', '🍩', '🥨', '🍿', '🧃', '🍦', '🍭', '🍯'];
-    const FALLBACK_MODELS = ['gemini-2.5-flash-lite', 'gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.0-flash'];
+    const FALLBACK_MODELS = [
+      'gemini-3.5-flash-lite',
+      'gemini-3.1-flash-lite',
+      'gemini-3.6-flash',
+      'gemini-3.8-flash',
+      'gemini-3-flash-preview'
+    ];
 
     const DEFAULT_DATA = {
       pin: null,
       snacks: [
         { id: 'sn1', name: '초코파이', price: 5, emoji: '🍫', keywords: '오리온, 롯데, 빨간 봉지, 초콜릿 파이, 마시멜로' },
-        { id: 'sn2', name: '포카칩', price: 8, emoji: '🥔', keywords: '오리온, 파란 봉지, 초록 봉지, 감자칩, 어니언' },
+        { id: 'sn2', name: '포카칩', price: 8, emoji: '🥔', keywords: '오리온, 파란 봉지, 초록 봉지, 감자칩, 어니언, 오리지널' },
         { id: 'sn3', name: '새우깡', price: 4, emoji: '🦐', keywords: '농심, 주황색 봉지, 새우 스낵' },
         { id: 'sn4', name: '마이쮸', price: 2, emoji: '🍬', keywords: '크라운, 딸기, 사과, 포도, 츄잉캔디' },
         { id: 'sn5', name: '칸쵸', price: 6, emoji: '🍪', keywords: '롯데, 초코 비스킷, 캐릭터 과자' }
@@ -1782,8 +1789,8 @@
       const pref = getModelPref();
       const verified = getVerifiedModel();
       const list = [];
-      if (pref && pref !== 'auto') list.push(pref);
-      if (verified && !list.includes(verified)) list.push(verified);
+      if (pref && pref !== 'auto' && !/^gemini-(1\.|2\.0)/i.test(pref)) list.push(pref);
+      if (verified && !/^gemini-(1\.|2\.0)/i.test(verified) && !list.includes(verified)) list.push(verified);
       FALLBACK_MODELS.forEach(m => {
         if (!list.includes(m)) list.push(m);
       });
@@ -2194,10 +2201,16 @@
         throw noKeyErr;
       }
 
-      const models = getCandidateModels();
+      const tried = new Set();
+      const queue = getCandidateModels();
+      let discoveredAdded = false;
       let lastErr = null;
 
-      for (const model of models) {
+      while (queue.length > 0) {
+        const model = queue.shift();
+        if (tried.has(model)) continue;
+        tried.add(model);
+
         if (signal && signal.aborted) {
           throw new Error('TIMEOUT');
         }
@@ -2207,7 +2220,6 @@
           temperature: 0.1,
           responseMimeType: 'application/json'
         };
-        // Gemini 2.5 Flash 계열은 기본 사고(thinking) 시간 때문에 5초를 넘기기 쉬워 즉시 응답하도록 설정
         if (/^gemini-2\.5-flash/i.test(model)) {
           generationConfig.thinkingConfig = { thinkingBudget: 0 };
         }
@@ -2247,6 +2259,17 @@
             if (res.status === 401 || res.status === 403 || /API[_ ]?KEY|API key not valid/i.test(apiMsg)) {
               httpErr.code = 'INVALID_KEY';
               throw httpErr;
+            }
+            if (res.status === 404 && getVerifiedModel() === model) {
+              localStorage.removeItem(VERIFIED_MODEL_STORAGE);
+            }
+            // 기본 후보가 모두 실패한 경우 Google API에서 사용 가능한 최신 Flash 모델을 실시간 조회
+            if (queue.length === 0 && !discoveredAdded) {
+              discoveredAdded = true;
+              const liveModels = await discoverAvailableFlashModels(apiKey, signal);
+              liveModels.forEach(m => {
+                if (!tried.has(m)) queue.push(m);
+              });
             }
             continue;
           }
@@ -3373,26 +3396,36 @@ ${snackListStr}
       }
       updateApiBanner();
       if (!silent) {
+        const box = document.getElementById('api-test-result');
+        if (box) box.classList.add('hidden');
         showToast('API 설정이 저장되었습니다.');
       }
       return key;
     }
 
-    async function discoverAvailableFlashModels(apiKey) {
+    async function discoverAvailableFlashModels(apiKey, signal) {
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, {
+          signal: signal
+        });
         if (!res.ok) return [];
         const data = await res.json();
         const models = Array.isArray(data.models) ? data.models : [];
-        return models
+        const filtered = models
           .filter(m =>
             m && typeof m.name === 'string' &&
             Array.isArray(m.supportedGenerationMethods) &&
             m.supportedGenerationMethods.includes('generateContent') &&
             /flash/i.test(m.name) &&
-            !/tts|image|audio|live|thinking-exp/i.test(m.name)
+            !/tts|image|audio|live|transcribe|omni|computer-use|robotics|thinking-exp|gemini-1\.|gemini-2\.0/i.test(m.name)
           )
           .map(m => m.name.replace(/^models\//, ''));
+        filtered.sort((a, b) => {
+          const aLite = /lite/i.test(a) ? 0 : 1;
+          const bLite = /lite/i.test(b) ? 0 : 1;
+          return aLite - bLite;
+        });
+        return filtered;
       } catch (e) {
         return [];
       }
