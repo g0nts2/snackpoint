@@ -3316,13 +3316,14 @@ ${snackListStr}
     function confirmResetAllPoints() {
       const totalCount = state.students.length;
       const logCount = Array.isArray(state.deductionLogs) ? state.deductionLogs.length : 0;
-      if (totalCount === 0 && logCount === 0) {
+      const txCount = Array.isArray(state.transactions) ? state.transactions.length : 0;
+      if (totalCount === 0 && logCount === 0 && txCount === 0) {
         showToast('초기화할 학생 및 기록이 없습니다.');
         return;
       }
       openConfirmModal(
-        '전체 포인트 및 학생 관리 초기화',
-        `등록된 전체 학생 ${totalCount}명의 보유 포인트를 0P로 초기화하고,\n학생 관리 차감 기록(${logCount}건)도 모두 삭제하시겠습니까?\n(이 작업은 되돌릴 수 없습니다.)`,
+        '전체 포인트 및 기록 초기화',
+        `등록된 전체 학생 ${totalCount}명의 보유 포인트를 0P로 초기화하고,\n학생 관리 차감 기록(${logCount}건)과 최근 거래 내역(${txCount}건)도 모두 삭제하시겠습니까?\n(이 작업은 되돌릴 수 없습니다.)`,
         '모두 초기화',
         'btn-muted-red',
         () => {
@@ -3330,9 +3331,10 @@ ${snackListStr}
             st.points = 0;
           });
           state.deductionLogs = [];
+          state.transactions = [];
           saveState();
           renderAdminStudents();
-          showToast('전체 학생 포인트(0P)와 학생 관리 기록이 초기화되었습니다.');
+          showToast('학생 포인트(0P), 차감 기록, 결제 내역이 모두 초기화되었습니다.');
         }
       );
     }
