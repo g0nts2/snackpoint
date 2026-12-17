@@ -260,13 +260,13 @@
       top: 12px;
       left: 50%;
       transform: translateX(-50%);
-      z-index: 4;
-      background: rgba(15, 23, 42, 0.72);
+      z-index: 5;
+      background: rgba(15, 23, 42, 0.78);
       backdrop-filter: blur(6px);
       color: #FFFFFF;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
-      padding: 7px 14px;
+      padding: 6px 13px;
       border-radius: 999px;
       white-space: nowrap;
       max-width: calc(100% - 24px);
@@ -275,10 +275,11 @@
       pointer-events: none;
     }
 
-    /* Corner Brackets */
+    /* 스포트라이트 과자 스캔 창 (바깥 배경은 어둡게, 안쪽 과자 영역만 선명하게) */
     .scan-frame {
       position: absolute;
       inset: 0;
+      padding: 58px 28px 98px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -287,36 +288,97 @@
     }
 
     .scan-box {
-      width: 66%;
-      height: 54%;
-      max-width: 260px;
-      max-height: 230px;
+      width: 100%;
+      height: 100%;
+      max-width: 270px;
+      max-height: 255px;
       position: relative;
-      transform: translateY(-12px);
+      border-radius: 22px;
+      border: 2px dashed rgba(255, 255, 255, 0.78);
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.56);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .viewfinder.pressing .scan-box {
+      border-color: #38BDF8;
+      box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.68), inset 0 0 24px rgba(56, 189, 248, 0.45);
+    }
+
+    .scan-box-tag {
+      position: absolute;
+      top: -14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #2563EB;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 900;
+      padding: 4px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.45);
+      border: 2px solid rgba(255, 255, 255, 0.92);
+      letter-spacing: -0.01em;
+    }
+
+    .scan-crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 24px;
+      height: 24px;
+      transform: translate(-50%, -50%);
+      opacity: 0.72;
+    }
+
+    .scan-crosshair::before,
+    .scan-crosshair::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 999px;
+      box-shadow: 0 0 6px rgba(15, 23, 42, 0.5);
+    }
+
+    .scan-crosshair::before {
+      top: 50%;
+      left: 0;
+      right: 0;
+      height: 2.5px;
+      transform: translateY(-50%);
+    }
+
+    .scan-crosshair::after {
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 2.5px;
+      transform: translateX(-50%);
     }
 
     .scan-corner {
       position: absolute;
-      width: 26px;
-      height: 26px;
-      border-color: rgba(255, 255, 255, 0.92);
+      width: 28px;
+      height: 28px;
+      border-color: #38BDF8;
       border-style: solid;
+      filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.85));
     }
 
-    .scan-corner.tl { top: 0; left: 0; border-width: 4px 0 0 4px; border-top-left-radius: 12px; }
-    .scan-corner.tr { top: 0; right: 0; border-width: 4px 4px 0 0; border-top-right-radius: 12px; }
-    .scan-corner.bl { bottom: 0; left: 0; border-width: 0 0 4px 4px; border-bottom-left-radius: 12px; }
-    .scan-corner.br { bottom: 0; right: 0; border-width: 0 4px 4px 0; border-bottom-right-radius: 12px; }
+    .scan-corner.tl { top: -3px; left: -3px; border-width: 4.5px 0 0 4.5px; border-top-left-radius: 20px; }
+    .scan-corner.tr { top: -3px; right: -3px; border-width: 4.5px 4.5px 0 0; border-top-right-radius: 20px; }
+    .scan-corner.bl { bottom: -3px; left: -3px; border-width: 0 0 4.5px 4.5px; border-bottom-left-radius: 20px; }
+    .scan-corner.br { bottom: -3px; right: -3px; border-width: 0 4.5px 4.5px 0; border-bottom-right-radius: 20px; }
 
     @keyframes scanLineAnim {
-      0%, 100% { top: 10%; opacity: 0.45; }
-      50% { top: 88%; opacity: 1; }
+      0%, 100% { top: 14%; opacity: 0.45; }
+      50% { top: 86%; opacity: 1; }
     }
 
     .scan-line {
       position: absolute;
-      left: 6%;
-      right: 6%;
+      left: 8%;
+      right: 8%;
       height: 3px;
       border-radius: 999px;
       background: linear-gradient(90deg, transparent, #38BDF8, #93C5FD, #38BDF8, transparent);
@@ -392,35 +454,6 @@
       animation: spinOnce 0.8s linear infinite;
     }
 
-    /* Segmented Controls */
-    .segment-bar {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-      background: #E2E8F0;
-      padding: 4px;
-      border-radius: 14px;
-      margin-bottom: 12px;
-    }
-
-    .segment-bar button {
-      border: none;
-      background: transparent;
-      padding: 10px 8px;
-      border-radius: 11px;
-      font-size: 13.5px;
-      font-weight: 800;
-      color: var(--muted);
-      cursor: pointer;
-      transition: all 0.15s;
-    }
-
-    .segment-bar button.active {
-      background: var(--primary);
-      color: #FFFFFF;
-      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
-    }
-
     /* Cards */
     .card {
       background: var(--card);
@@ -429,6 +462,28 @@
       padding: 14px;
       margin-bottom: 12px;
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+
+    .history-card {
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.08s ease;
+    }
+
+    .history-card:active {
+      transform: scale(0.99);
+    }
+
+    .history-card.selected {
+      border-color: var(--primary);
+      box-shadow: 0 4px 14px rgba(37, 99, 235, 0.12);
+    }
+
+    .history-card.refunded {
+      cursor: default;
+    }
+
+    .history-card.refunded:active {
+      transform: none;
     }
 
     /* Buttons */
@@ -470,13 +525,33 @@
     .btn-stack { display: flex; flex-direction: column; gap: 10px; }
 
     .admin-date-badge {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 800;
       color: var(--primary);
       background: var(--primary-light);
-      padding: 4px 10px;
+      padding: 4px 8px;
       border-radius: 999px;
       letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+
+    .idle-timer-badge {
+      font-size: 12px;
+      font-weight: 800;
+      color: #475569;
+      background: #F1F5F9;
+      border: 1px solid var(--border);
+      padding: 5px 9px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .idle-timer-badge.warning {
+      color: #B91C1C;
+      background: #FEF2F2;
+      border-color: #FECACA;
     }
 
     .student-top-actions {
@@ -785,65 +860,6 @@
       color: #991B1B;
     }
 
-    /* Multi Cart */
-    .cart-summary {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-
-    .cart-icon {
-      width: 42px;
-      height: 42px;
-      border-radius: 12px;
-      background: var(--primary-light);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 20px;
-      flex-shrink: 0;
-    }
-
-    .cart-metrics {
-      flex: 1;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-
-    .cart-metric-label {
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--muted);
-    }
-
-    .cart-metric-val {
-      font-size: 18px;
-      font-weight: 900;
-      margin-top: 2px;
-    }
-
-    .cart-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid var(--border);
-    }
-
-    .cart-chip {
-      background: #F1F5F9;
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 4px 10px;
-      font-size: 12px;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-
     /* Grade Grid (2 rows x 6 cols) */
     .grade-grid {
       display: grid;
@@ -1042,40 +1058,6 @@
       transform: scale(1.06);
     }
 
-    /* Simulator */
-    details.sim-box {
-      margin-top: 12px;
-    }
-
-    details.sim-box summary {
-      text-align: center;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--muted);
-      cursor: pointer;
-      padding: 6px;
-      list-style: none;
-    }
-
-    .sim-chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      justify-content: center;
-      padding-top: 8px;
-    }
-
-    .sim-chip {
-      border: 1px solid var(--border);
-      background: var(--card);
-      border-radius: 10px;
-      padding: 7px 10px;
-      font-size: 11.5px;
-      font-weight: 700;
-      color: var(--text);
-      cursor: pointer;
-    }
-
     /* Modals */
     .modal-backdrop {
       position: fixed;
@@ -1232,13 +1214,15 @@
 
         <div id="camera-placeholder" class="camera-placeholder">
           <div style="font-size:32px; margin-bottom:8px;">📷</div>
-          <div>카메라를 연결 중이거나 미리보기 환경입니다.<br/>화면을 눌러 사진을 선택하거나 하단 시뮬레이터를 이용하세요.</div>
+          <div>카메라를 연결 중이거나 미리보기 환경입니다.<br/>화면을 눌러 사진을 촬영하거나 선택하세요.</div>
         </div>
 
-        <div class="viewfinder-guide-pill">과자를 비추고 화면 아무 곳이나 눌러 촬영하세요</div>
+        <div class="viewfinder-guide-pill">화면 아무 곳이나 눌러 촬영하세요</div>
 
         <div class="scan-frame">
           <div class="scan-box">
+            <div class="scan-box-tag">🍪 여기에 과자를 맞춰주세요</div>
+            <div class="scan-crosshair"></div>
             <div class="scan-corner tl"></div>
             <div class="scan-corner tr"></div>
             <div class="scan-corner bl"></div>
@@ -1264,47 +1248,11 @@
         </div>
       </div>
 
-      <!-- Scan Mode Toggle -->
-      <div class="segment-bar">
-        <button type="button" id="mode-single-btn" class="active" onclick="setScanMode('single')">1개씩 스캔</button>
-        <button type="button" id="mode-multi-btn" onclick="setScanMode('multi')">다중 스캔 모드</button>
-      </div>
-
-      <!-- Cart Summary Card -->
-      <div class="card">
-        <div class="cart-summary">
-          <div class="cart-icon">🛍️</div>
-          <div class="cart-metrics">
-            <div>
-              <div class="cart-metric-label">담긴 간식 수량</div>
-              <div id="cart-qty-text" class="cart-metric-val">0개</div>
-            </div>
-            <div>
-              <div class="cart-metric-label">총 포인트</div>
-              <div id="cart-points-text" class="cart-metric-val" style="color:var(--success);">0P</div>
-            </div>
-          </div>
-        </div>
-        <div id="multi-cart-detail" class="hidden">
-          <div id="multi-cart-chips" class="cart-chips"></div>
-          <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px; margin-top:10px;">
-            <button type="button" class="btn btn-secondary" style="padding:10px; font-size:13px;" onclick="clearCart()">비우기</button>
-            <button type="button" class="btn btn-success" style="padding:10px; font-size:13px;" onclick="goToSelectStudent()">결제하기 →</button>
-          </div>
-        </div>
-      </div>
-
       <!-- Bottom Action Buttons -->
       <div class="btn-stack">
         <button type="button" class="btn btn-primary btn-my-points" onclick="showScreen('check-points')">내 포인트 보기</button>
         <button type="button" class="btn btn-outline" onclick="openPinModal('history')">🔒 최근 거래 내역</button>
       </div>
-
-      <!-- Test Simulator -->
-      <details class="sim-box">
-        <summary>테스트 시뮬레이터 ▾</summary>
-        <div id="simulator-chips" class="sim-chips"></div>
-      </details>
     </div>
 
     <!-- =========================================================
@@ -1385,11 +1333,14 @@
          ========================================================= -->
     <div id="screen-history" class="hidden">
       <div class="header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <div style="font-size:18px; font-weight:900;">최근 거래 내역</div>
-          <span style="font-size:11.5px; font-weight:700; color:var(--muted); background:#E2E8F0; padding:3px 8px; border-radius:999px;">최대 10건</span>
+        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+          <div style="font-size:18px; font-weight:900; white-space:nowrap;">최근 거래 내역</div>
+          <span style="font-size:11px; font-weight:700; color:var(--muted); background:#E2E8F0; padding:3px 7px; border-radius:999px; white-space:nowrap;">최대 30건</span>
         </div>
-        <button type="button" class="icon-btn" onclick="showScreen('scan')">✕</button>
+        <div class="header-actions">
+          <span id="history-idle-timer" class="idle-timer-badge" title="자동 복귀 남은 시간">⏱ 05:00</span>
+          <button type="button" class="icon-btn" onclick="showScreen('scan')">✕</button>
+        </div>
       </div>
       <div id="history-list"></div>
     </div>
@@ -1399,11 +1350,14 @@
          ========================================================= -->
     <div id="screen-admin" class="hidden">
       <div class="header">
-        <div style="display:flex; align-items:center; gap:8px;">
-          <div style="font-size:18px; font-weight:900;">관리자 모드</div>
+        <div style="display:flex; align-items:center; gap:6px; min-width:0;">
+          <div style="font-size:18px; font-weight:900; white-space:nowrap;">관리자 모드</div>
           <span id="admin-system-date" class="admin-date-badge"></span>
         </div>
-        <button type="button" class="icon-btn" onclick="showScreen('scan')">✕</button>
+        <div class="header-actions">
+          <span id="admin-idle-timer" class="idle-timer-badge" title="자동 복귀 남은 시간">⏱ 05:00</span>
+          <button type="button" class="icon-btn" onclick="showScreen('scan')">✕</button>
+        </div>
       </div>
 
       <div class="admin-tabs">
@@ -1501,9 +1455,12 @@
   <!-- PIN MODAL -->
   <div id="pin-modal" class="modal-backdrop hidden">
     <div class="modal-box" style="text-align:center;">
-      <div style="display:flex; align-items:center; justify-content:space-between;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
         <div id="pin-modal-title" style="font-size:17px; font-weight:900;">관리자 PIN 입력</div>
-        <button type="button" class="icon-btn" style="width:34px; height:34px; font-size:15px;" onclick="closePinModal()">✕</button>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span id="pin-idle-timer" class="idle-timer-badge" title="자동 복귀 남은 시간">⏱ 05:00</span>
+          <button type="button" class="icon-btn" style="width:34px; height:34px; font-size:15px;" onclick="closePinModal()">✕</button>
+        </div>
       </div>
       <div id="pin-modal-desc" style="font-size:12.5px; color:var(--muted); margin-top:6px;">4자리 숫자를 입력하세요.</div>
       <div id="pin-dots" class="pin-dots">
@@ -1691,7 +1648,8 @@
     const MODEL_PREF_STORAGE = 'snackpoint_gemini_model_pref';
     const VERIFIED_MODEL_STORAGE = 'snackpoint_gemini_verified_model';
     const AI_TIMEOUT_MS = 5000;
-    const MAX_TRANSACTIONS = 10;
+    const MAX_TRANSACTIONS = 30;
+    const ADMIN_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 
     const GRADES = ['초1', '초2', '초3', '초4', '초5', '초6', '중1', '중2', '중3', '고1', '고2', '고3'];
     const EMOJIS = ['🍪', '🍫', '🥔', '🦐', '🍬', '🍩', '🥨', '🧃', '🍦', '🍿', '⚾', '🍯'];
@@ -1732,7 +1690,10 @@
        앱 상태 및 저장/불러오기
        ========================================================================== */
     let state = loadState();
-    let scanMode = 'single'; // 'single' | 'multi'
+    let currentScreen = 'scan';
+    let adminIdleTimer = null;
+    let adminIdleInterval = null;
+    let lastProtectedActivityAt = 0;
     let cart = [];
     let readonlyGrade = '초1';
     let checkoutGrade = '초1';
@@ -1742,6 +1703,7 @@
     let deductionLogGrade = 'ALL'; // 'ALL' | '초1'...'고3'
     let deductingStudentId = null;
     let editingLogId = null;
+    let selectedHistoryTxId = null;
 
     let cameraStream = null;
     let isRecognizing = false;
@@ -1840,12 +1802,125 @@
     /* ==========================================================================
        화면 전환 및 카메라 제어 (거울 화면 + 리셋 버튼 + 자동 복구)
        ========================================================================== */
+    function isPinModalOpen() {
+      const el = document.getElementById('pin-modal');
+      return !!(el && !el.classList.contains('hidden'));
+    }
+
+    function isProtectedAreaActive() {
+      return currentScreen === 'admin' || currentScreen === 'history' || isPinModalOpen();
+    }
+
+    function formatIdleTime(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const min = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const sec = String(totalSec % 60).padStart(2, '0');
+      return `⏱ ${min}:${sec}`;
+    }
+
+    function updateIdleTimerDisplay() {
+      const remaining = lastProtectedActivityAt > 0
+        ? Math.max(0, ADMIN_IDLE_TIMEOUT_MS - (Date.now() - lastProtectedActivityAt))
+        : ADMIN_IDLE_TIMEOUT_MS;
+      const text = formatIdleTime(remaining);
+      const isWarning = remaining <= 30000;
+
+      ['admin-idle-timer', 'history-idle-timer', 'pin-idle-timer'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = text;
+        el.classList.toggle('warning', isWarning);
+      });
+    }
+
+    function clearAdminIdleTimer() {
+      if (adminIdleTimer) {
+        clearTimeout(adminIdleTimer);
+        adminIdleTimer = null;
+      }
+      if (adminIdleInterval) {
+        clearInterval(adminIdleInterval);
+        adminIdleInterval = null;
+      }
+      lastProtectedActivityAt = 0;
+    }
+
+    function resetAdminIdleTimer() {
+      if (!isProtectedAreaActive()) {
+        clearAdminIdleTimer();
+        return;
+      }
+      lastProtectedActivityAt = Date.now();
+      if (adminIdleTimer) clearTimeout(adminIdleTimer);
+      adminIdleTimer = setTimeout(handleAdminIdleTimeout, ADMIN_IDLE_TIMEOUT_MS);
+
+      updateIdleTimerDisplay();
+      if (!adminIdleInterval) {
+        adminIdleInterval = setInterval(() => {
+          if (!isProtectedAreaActive()) {
+            clearAdminIdleTimer();
+            return;
+          }
+          updateIdleTimerDisplay();
+          if (Date.now() - lastProtectedActivityAt >= ADMIN_IDLE_TIMEOUT_MS) {
+            handleAdminIdleTimeout();
+          }
+        }, 500);
+      }
+    }
+
+    function handleAdminIdleTimeout() {
+      clearAdminIdleTimer();
+      closeSnackModal();
+      closeStudentModal();
+      closeConfirmModal();
+      closeDeductReasonModal();
+      closeStudentManageModal();
+      closeEditLogDateModal();
+      closePinModal();
+
+      if (currentScreen !== 'scan') {
+        showScreen('scan');
+      }
+      showToast('5분간 입력이 없어 초기 화면으로 돌아왔습니다.');
+    }
+
+    function setupAdminIdleWatcher() {
+      const onUserActivity = () => {
+        if (isProtectedAreaActive()) {
+          resetAdminIdleTimer();
+        }
+      };
+
+      ['touchstart', 'pointerdown', 'mousedown', 'keydown', 'input', 'change'].forEach(evt => {
+        document.addEventListener(evt, onUserActivity, { passive: true, capture: true });
+      });
+      document.addEventListener('scroll', onUserActivity, { passive: true, capture: true });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && isProtectedAreaActive() && lastProtectedActivityAt > 0) {
+          if (Date.now() - lastProtectedActivityAt >= ADMIN_IDLE_TIMEOUT_MS) {
+            handleAdminIdleTimeout();
+          } else {
+            resetAdminIdleTimer();
+          }
+        }
+      });
+    }
+
     function showScreen(screenName) {
+      currentScreen = screenName;
       const screens = ['scan', 'check-points', 'select-student', 'complete', 'history', 'admin'];
       screens.forEach(s => {
         const el = document.getElementById('screen-' + s);
         if (el) el.classList.toggle('hidden', s !== screenName);
       });
+
+      if (screenName === 'admin' || screenName === 'history') {
+        resetAdminIdleTimer();
+      } else if (!isPinModalOpen()) {
+        clearAdminIdleTimer();
+      }
 
       if (screenName === 'scan') {
         clearCapturePreview();
@@ -1865,6 +1940,7 @@
         });
         renderCheckoutStudents();
       } else if (screenName === 'history') {
+        selectedHistoryTxId = null;
         renderHistoryView();
       } else if (screenName === 'admin') {
         document.getElementById('admin-system-date').textContent = formatSystemDate(new Date());
@@ -1898,10 +1974,24 @@
           cameraStream.getTracks().forEach(t => t.stop());
           cameraStream = null;
         }
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false
-        });
+        let stream = null;
+        try {
+          // 중앙 크롭 시에도 과자 글씨가 선명하도록 고해상도 우선 요청
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1280 },
+              height: { ideal: 960 }
+            },
+            audio: false
+          });
+        } catch (_) {
+          // 고해상도 옵션을 지원하지 않는 기기용 기본 폴백
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+        }
         cameraStream = stream;
         video.srcObject = stream;
         await video.play().catch(() => {});
@@ -1952,45 +2042,164 @@
     }
 
     /* ==========================================================================
-       스캔 & 5초 제한 시간 AI 인식
+       알림 배너 (미등록 간식 / 오류 / 재촬영 안내 + 좌우 스와이프 닫기)
        ========================================================================== */
-    function setScanMode(mode) {
-      scanMode = mode;
-      document.getElementById('mode-single-btn').classList.toggle('active', mode === 'single');
-      document.getElementById('mode-multi-btn').classList.toggle('active', mode === 'multi');
-      if (mode === 'single') {
-        cart = [];
+    function showUnregisteredBanner(titleText, allowRegister = false, unknownName = '') {
+      const banner = document.getElementById('unregistered-banner');
+      const titleEl = document.getElementById('unregistered-title');
+      const actionWrap = document.getElementById('unregistered-action-wrap');
+      lastUnknownSnack = allowRegister ? { name: unknownName } : null;
+
+      titleEl.textContent = titleText;
+      actionWrap.classList.toggle('hidden', !allowRegister);
+      banner.style.transform = '';
+      banner.style.opacity = '';
+      banner.classList.remove('hidden', 'swiping');
+    }
+
+    function hideUnregisteredBanner() {
+      const banner = document.getElementById('unregistered-banner');
+      if (!banner) return;
+      banner.classList.add('hidden');
+      banner.classList.remove('swiping');
+      banner.style.transform = '';
+      banner.style.opacity = '';
+      lastUnknownSnack = null;
+    }
+
+    function quickRegisterUnknownSnack() {
+      const prefill = lastUnknownSnack?.name || '';
+      hideUnregisteredBanner();
+      openPinModal('admin-register', prefill);
+    }
+
+    function setupAlertBannerSwipe() {
+      const banner = document.getElementById('unregistered-banner');
+      if (!banner) return;
+      let startX = 0;
+      let currentX = 0;
+      let dragging = false;
+
+      banner.addEventListener('touchstart', (e) => {
+        if (e.target.closest('button')) return;
+        startX = e.touches[0].clientX;
+        currentX = 0;
+        dragging = true;
+        banner.classList.add('swiping');
+      }, { passive: true });
+
+      banner.addEventListener('touchmove', (e) => {
+        if (!dragging) return;
+        currentX = e.touches[0].clientX - startX;
+        banner.style.transform = `translateX(${currentX}px)`;
+        banner.style.opacity = String(Math.max(0.2, 1 - Math.abs(currentX) / 200));
+      }, { passive: true });
+
+      const finishSwipe = () => {
+        if (!dragging) return;
+        dragging = false;
+        banner.classList.remove('swiping');
+        if (Math.abs(currentX) > 90) {
+          hideUnregisteredBanner();
+        } else {
+          banner.style.transform = '';
+          banner.style.opacity = '';
+        }
+      };
+
+      banner.addEventListener('touchend', finishSwipe);
+      banner.addEventListener('touchcancel', finishSwipe);
+    }
+
+    /* ==========================================================================
+       촬영 및 이미지 리사이즈 (중앙 스캔 박스 영역 자동 크롭 전송)
+       ========================================================================== */
+    function captureScanBoxBase64(video, canvas) {
+      const vidW = video.videoWidth;
+      const vidH = video.videoHeight;
+      const vf = document.getElementById('viewfinder');
+      const scanBox = vf ? vf.querySelector('.scan-box') : null;
+
+      let sx = 0;
+      let sy = 0;
+      let sw = vidW;
+      let sh = vidH;
+
+      if (vf && scanBox) {
+        const vfRect = vf.getBoundingClientRect();
+        const boxRect = scanBox.getBoundingClientRect();
+        const dispW = vfRect.width;
+        const dispH = vfRect.height;
+
+        if (dispW > 0 && dispH > 0 && boxRect.width > 0 && boxRect.height > 0) {
+          // object-fit: cover 비율 및 여백 계산
+          const coverScale = Math.max(dispW / vidW, dispH / vidH);
+          const renderedW = vidW * coverScale;
+          const renderedH = vidH * coverScale;
+          const offsetX = (dispW - renderedW) / 2;
+          const offsetY = (dispH - renderedH) / 2;
+
+          // 과자 봉지 테두리가 잘리지 않도록 스캔 박스 사방 15% 여유 마진 확보
+          const padX = boxRect.width * 0.15;
+          const padY = boxRect.height * 0.15;
+          const relLeft = Math.max(0, (boxRect.left - vfRect.left) - padX);
+          const relTop = Math.max(0, (boxRect.top - vfRect.top) - padY);
+          const relRight = Math.min(dispW, (boxRect.right - vfRect.left) + padX);
+          const relBottom = Math.min(dispH, (boxRect.bottom - vfRect.top) + padY);
+
+          // 화면은 좌우 반전(scaleX(-1))이므로 원본 비디오 좌표로 역변환
+          const unmirroredLeft = dispW - relRight;
+          const unmirroredRight = dispW - relLeft;
+
+          const cropLeft = Math.max(0, (unmirroredLeft - offsetX) / coverScale);
+          const cropTop = Math.max(0, (relTop - offsetY) / coverScale);
+          const cropRight = Math.min(vidW, (unmirroredRight - offsetX) / coverScale);
+          const cropBottom = Math.min(vidH, (relBottom - offsetY) / coverScale);
+
+          if (cropRight - cropLeft >= 80 && cropBottom - cropTop >= 80) {
+            sx = cropLeft;
+            sy = cropTop;
+            sw = cropRight - cropLeft;
+            sh = cropBottom - cropTop;
+          }
+        }
       }
-      renderCart();
+
+      const maxDim = 640;
+      const scale = Math.min(1, maxDim / Math.max(sw, sh));
+      canvas.width = Math.max(1, Math.round(sw * scale));
+      canvas.height = Math.max(1, Math.round(sh * scale));
+      const ctx = canvas.getContext('2d');
+      // AI가 글자를 정확히 읽도록 원본(비반전) 중앙 크롭 이미지를 추출
+      ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+
+      const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      return croppedDataUrl.split(',')[1];
     }
 
     function onViewfinderClick() {
       if (isRecognizing) return;
-      hideUnregisteredBanner();
 
       const vf = document.getElementById('viewfinder');
       vf.classList.add('pressing');
-      setTimeout(() => vf.classList.remove('pressing'), 140);
+      setTimeout(() => vf.classList.remove('pressing'), 150);
 
       const video = document.getElementById('camera-video');
-      const hasLiveTrack = cameraStream && cameraStream.getVideoTracks().some(t => t.readyState === 'live');
-
-      if (hasLiveTrack && video.videoWidth > 0 && video.videoHeight > 0) {
+      if (cameraStream && video.videoWidth > 0 && video.videoHeight > 0) {
         const canvas = document.getElementById('capture-canvas');
-        const maxDim = 640;
-        const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
-        canvas.width = Math.round(video.videoWidth * scale);
-        canvas.height = Math.round(video.videoHeight * scale);
         const ctx = canvas.getContext('2d');
-        // 원본 비반전 이미지로 AI 전송 (텍스트 인식 정확도 유지)
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
-        const base64 = dataUrl.split(',')[1];
+        // 1) 화면 정지 미리보기용 전체 프레임 캡처 (화면이 갑자기 확대되어 보이지 않도록 유지)
+        const previewScale = Math.min(1, 540 / Math.max(video.videoWidth, video.videoHeight));
+        canvas.width = Math.round(video.videoWidth * previewScale);
+        canvas.height = Math.round(video.videoHeight * previewScale);
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
         const preview = document.getElementById('captured-preview');
-        preview.src = dataUrl;
+        preview.src = canvas.toDataURL('image/jpeg', 0.78);
         preview.classList.remove('hidden');
 
+        // 2) AI 전송용은 주변 사람·배경을 잘라낸 중앙 스캔 박스 영역만 선명하게 추출
+        const base64 = captureScanBoxBase64(video, canvas);
         recognizeSnackImage(base64, 'image/jpeg');
       } else {
         document.getElementById('fallback-file-input').click();
@@ -2029,54 +2238,48 @@
       reader.readAsDataURL(file);
     }
 
-    function extractJsonFromText(rawText) {
-      if (!rawText) throw new Error('빈 AI 응답');
-      const cleaned = rawText.replace(/```json\s*/gi, '').replace(/```\s*/g, '').trim();
-      try {
-        return JSON.parse(cleaned);
-      } catch (_) {
-        const firstBrace = cleaned.indexOf('{');
-        const lastBrace = cleaned.lastIndexOf('}');
-        if (firstBrace !== -1 && lastBrace > firstBrace) {
-          return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
-        }
-        throw new Error('JSON 파싱 실패');
+    /* ==========================================================================
+       Gemini Vision API 호출 (최신 모델 자동 탐색 + 404 자동 복구 + 5초 타임아웃)
+       ========================================================================== */
+    function extractJsonFromText(apiJson) {
+      const parts = apiJson?.candidates?.[0]?.content?.parts || [];
+      const textPart = parts.find(p => p && typeof p.text === 'string' && !p.thought) || parts.find(p => p && typeof p.text === 'string');
+      if (!textPart || !textPart.text) {
+        throw new Error('AI 응답이 비어 있습니다.');
       }
+      let raw = textPart.text.trim();
+      const fenceMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      if (fenceMatch) raw = fenceMatch[1].trim();
+      const start = raw.indexOf('{');
+      const end = raw.lastIndexOf('}');
+      if (start !== -1 && end !== -1 && end > start) {
+        raw = raw.slice(start, end + 1);
+      }
+      return JSON.parse(raw);
     }
 
-    function buildModelCandidates() {
-      const pref = getModelPref();
-      const verified = getVerifiedModel();
-      const base = [
-        'gemini-3.5-flash-lite',
-        'gemini-3.1-flash-lite',
-        'gemini-3.6-flash',
-        'gemini-3.8-flash',
-        'gemini-3-flash-preview'
-      ];
-      const list = [];
-      if (pref && pref !== 'auto') list.push(pref);
-      if (verified && !list.includes(verified)) list.push(verified);
-      base.forEach(m => {
-        if (!list.includes(m)) list.push(m);
-      });
-      return list;
-    }
-
-    async function discoverAvailableFlashModels(apiKey) {
+    async function discoverFlashModels(apiKey, signal) {
       try {
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`);
-        if (!res.ok) return [];
-        const data = await res.json();
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`, { signal });
+        if (!resp.ok) return [];
+        const data = await resp.json();
         const models = Array.isArray(data.models) ? data.models : [];
         return models
-          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes('generateContent'))
-          .map(m => (m.name || '').replace(/^models\//, ''))
-          .filter(name => name.includes('gemini') && name.includes('flash') && !name.includes('image') && !name.includes('audio') && !name.includes('tts') && !name.includes('thinking'))
+          .filter(m =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent') &&
+            typeof m.name === 'string' &&
+            m.name.includes('gemini') &&
+            m.name.includes('flash') &&
+            !m.name.includes('audio') &&
+            !m.name.includes('tts') &&
+            !m.name.includes('image-generation')
+          )
+          .map(m => m.name.replace(/^models\//, ''))
           .sort((a, b) => {
-            const aLite = a.includes('lite') ? 0 : 1;
-            const bLite = b.includes('lite') ? 0 : 1;
-            if (aLite !== bLite) return aLite - bLite;
+            const liteA = a.includes('lite') ? 0 : 1;
+            const liteB = b.includes('lite') ? 0 : 1;
+            if (liteA !== liteB) return liteA - liteB;
             return b.localeCompare(a);
           });
       } catch (_) {
@@ -2084,394 +2287,281 @@
       }
     }
 
-    function extractResponseTextFromCandidate(data) {
-      const parts = data?.candidates?.[0]?.content?.parts || [];
-      const nonThoughtParts = parts.filter(p => !p.thought && typeof p.text === 'string');
-      if (nonThoughtParts.length > 0) {
-        return nonThoughtParts.map(p => p.text).join('\n');
+    async function trySingleGeminiModel(apiKey, modelName, payload, signal) {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelName)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const bodyPayload = JSON.parse(JSON.stringify(payload));
+      if (modelName.includes('2.5-flash') && bodyPayload.generationConfig && !bodyPayload.generationConfig.thinkingConfig) {
+        bodyPayload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
       }
-      const anyTextPart = parts.find(p => typeof p.text === 'string');
-      return anyTextPart ? anyTextPart.text : '';
+
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bodyPayload),
+        signal
+      });
+
+      if (!resp.ok) {
+        let detail = `HTTP ${resp.status}`;
+        try {
+          const errJson = await resp.json();
+          if (errJson?.error?.message) detail = `HTTP ${resp.status} (${errJson.error.message})`;
+        } catch (_) {}
+        const err = new Error(detail);
+        err.status = resp.status;
+        throw err;
+      }
+
+      const json = await resp.json();
+      return extractJsonFromText(json);
     }
 
-    async function callGeminiAPI(apiKey, payload, signal, deadlineMs = 0) {
-      const candidates = buildModelCandidates();
-      let lastError = null;
-      let had404 = false;
+    async function callGeminiAPI(apiKey, payload, signal = null) {
+      const pref = getModelPref();
+      const verified = getVerifiedModel();
+      const baseList = [
+        'gemini-3.5-flash-lite',
+        'gemini-3.1-flash-lite',
+        'gemini-3.6-flash',
+        'gemini-3.8-flash',
+        'gemini-3-flash-preview',
+        'gemini-2.5-flash-lite',
+        'gemini-2.5-flash'
+      ];
 
-      for (const model of candidates) {
+      const candidates = [];
+      if (pref && pref !== 'auto') candidates.push(pref);
+      if (verified && !candidates.includes(verified)) candidates.push(verified);
+      baseList.forEach(m => {
+        if (!candidates.includes(m)) candidates.push(m);
+      });
+
+      let lastErr = null;
+      let saw404 = false;
+
+      for (const modelName of candidates) {
         if (signal && signal.aborted) {
-          throw new DOMException('Aborted', 'AbortError');
+          const abortErr = new Error('Aborted');
+          abortErr.name = 'AbortError';
+          throw abortErr;
         }
-        if (deadlineMs && Date.now() >= deadlineMs) {
-          throw new DOMException('Timeout', 'AbortError');
-        }
-
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
         try {
-          const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
-            signal
-          });
-
-          if (!response.ok) {
-            let errDetail = `HTTP ${response.status}`;
-            try {
-              const errJson = await response.json();
-              if (errJson?.error?.message) errDetail = `${response.status}: ${errJson.error.message}`;
-            } catch (_) {}
-            lastError = new Error(errDetail);
-            if (response.status === 404) {
-              had404 = true;
-              if (getVerifiedModel() === model) {
-                localStorage.removeItem(VERIFIED_MODEL_STORAGE);
-              }
-              continue;
-            }
-            if (response.status === 429 || response.status >= 500) {
-              continue;
-            }
-            throw lastError;
-          }
-
-          const data = await response.json();
-          const text = extractResponseTextFromCandidate(data);
-          const parsed = extractJsonFromText(text);
-          localStorage.setItem(VERIFIED_MODEL_STORAGE, model);
+          const parsed = await trySingleGeminiModel(apiKey, modelName, payload, signal);
+          localStorage.setItem(VERIFIED_MODEL_STORAGE, modelName);
           return parsed;
         } catch (err) {
           if (err && err.name === 'AbortError') throw err;
-          lastError = err;
-        }
-      }
-
-      if (had404 && (!deadlineMs || Date.now() < deadlineMs)) {
-        const discovered = await discoverAvailableFlashModels(apiKey);
-        for (const model of discovered) {
-          if (candidates.includes(model)) continue;
-          if (signal && signal.aborted) throw new DOMException('Aborted', 'AbortError');
-          if (deadlineMs && Date.now() >= deadlineMs) throw new DOMException('Timeout', 'AbortError');
-
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-          try {
-            const response = await fetch(url, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload),
-              signal
-            });
-            if (!response.ok) continue;
-            const data = await response.json();
-            const text = extractResponseTextFromCandidate(data);
-            const parsed = extractJsonFromText(text);
-            localStorage.setItem(VERIFIED_MODEL_STORAGE, model);
-            return parsed;
-          } catch (err) {
-            if (err && err.name === 'AbortError') throw err;
-            lastError = err;
+          lastErr = err;
+          if (err && err.status === 404) {
+            saw404 = true;
+            continue;
+          }
+          if (err && (err.status === 400 || err.status === 403)) {
+            throw err;
           }
         }
       }
 
-      throw lastError || new Error('AI 호출 실패');
+      // 404 발생 시 현재 API 키에서 사용 가능한 최신 Flash 모델 동적 조회
+      if (saw404 && !(signal && signal.aborted)) {
+        const discovered = await discoverFlashModels(apiKey, signal);
+        for (const modelName of discovered) {
+          if (candidates.includes(modelName)) continue;
+          if (signal && signal.aborted) {
+            const abortErr = new Error('Aborted');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+          }
+          try {
+            const parsed = await trySingleGeminiModel(apiKey, modelName, payload, signal);
+            localStorage.setItem(VERIFIED_MODEL_STORAGE, modelName);
+            return parsed;
+          } catch (err) {
+            if (err && err.name === 'AbortError') throw err;
+            lastErr = err;
+          }
+        }
+      }
+
+      throw lastErr || new Error('사용 가능한 Gemini 모델을 찾을 수 없습니다.');
     }
 
     async function recognizeSnackImage(base64Data, mimeType) {
       const apiKey = getApiKey();
       if (!apiKey) {
         clearCapturePreview();
-        showToast('관리자 설정에서 Gemini API 키를 먼저 등록해 주세요.');
+        ensureCameraActive();
+        showUnregisteredBanner('🔑 설정에서 Gemini API 키를 먼저 등록해 주세요.', false);
+        showToast('관리자 설정에서 API 키를 입력해 주세요.');
         return;
       }
 
       isRecognizing = true;
+      hideUnregisteredBanner();
       document.getElementById('ai-loading-overlay').classList.remove('hidden');
 
       const controller = new AbortController();
-      const deadlineMs = Date.now() + AI_TIMEOUT_MS;
-      let timedOut = false;
+      const timeoutId = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
 
-      const timeoutId = setTimeout(() => {
-        timedOut = true;
-        controller.abort();
-      }, AI_TIMEOUT_MS);
+      const snackCatalog = state.snacks.map(s =>
+        `- ID: "${s.id}", 이름: "${s.name}", 키워드: "${s.keywords || ''}"`
+      ).join('\n');
 
-      const snackCatalog = state.snacks.map(s => `- ID:"${s.id}", 이름:"${s.name}", 키워드:"${s.keywords || ''}"`).join('\n');
-      const prompt = `한국 학원 매점의 과자 인식기입니다. 사진을 보고 아래 등록된 간식 목록 중 일치하는 항목이 있는지 JSON으로만 답하세요.
+      const prompt = `당신은 한국 학원 매점의 과자 인식기입니다.
+사진에서 사람, 얼굴, 손, 옷(옷의 영문 로고·글씨 포함), 뒷배경 물체는 모두 완전히 무시하세요.
+오직 화면 중앙·전경에 카메라 가까이 비추고 있는 '과자/간식 봉지(또는 포장)' 하나에만 집중하여 아래 등록된 간식 목록과 일치하는지 판별하세요.
+과자 봉지 앞면/뒷면의 제품명, 브랜드, 색상, 디자인, 키워드를 종합해 판단하고, 과자가 전혀 보이지 않을 때만 matched를 false로 답하세요.
+
 [등록된 간식 목록]
 ${snackCatalog}
 
-응답 형식(JSON만 출력):
-{"matched": true 또는 false, "matchedSnackId": "일치하는 ID 또는 null", "detectedName": "사진 속 과자 이름(한국어)"}`;
-
-      const payload = {
-        contents: [{
-          role: 'user',
-          parts: [
-            { text: prompt },
-            { inlineData: { mimeType, data: base64Data } }
-          ]
-        }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.1
-        }
-      };
+반드시 아래 JSON 형식으로만 답하세요:
+{"matched": true 또는 false, "matchedSnackId": "목록의 ID 또는 null", "detectedName": "한국어 과자 추정 이름"}`;
 
       try {
-        const res = await callGeminiAPI(apiKey, payload, controller.signal, deadlineMs);
-        clearTimeout(timeoutId);
-        if (timedOut) return;
+        const res = await callGeminiAPI(apiKey, {
+          contents: [{
+            role: 'user',
+            parts: [
+              { text: prompt },
+              { inlineData: { mimeType: mimeType || 'image/jpeg', data: base64Data } }
+            ]
+          }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.1
+          }
+        }, controller.signal);
 
-        isRecognizing = false;
-        document.getElementById('ai-loading-overlay').classList.add('hidden');
-        clearCapturePreview();
+        clearTimeout(timeoutId);
 
         if (res && res.matched && res.matchedSnackId) {
           const found = state.snacks.find(s => s.id === res.matchedSnackId);
           if (found) {
-            onSnackRecognized(found);
+            cart = [{ snackId: found.id, name: found.name, price: found.price, emoji: found.emoji || '🍪', qty: 1 }];
+            openCheckoutScreen();
             return;
           }
         }
-        showUnregisteredBanner(res?.detectedName || '미등록 간식');
+
+        // 미등록 간식 안내 후 실시간 카메라로 복귀
+        const detectedName = (res && res.detectedName) ? String(res.detectedName) : '미등록 간식';
+        clearCapturePreview();
+        ensureCameraActive();
+        showUnregisteredBanner(`⚠️ 등록되지 않은 간식입니다 (${detectedName})`, true, detectedName);
       } catch (err) {
         clearTimeout(timeoutId);
-        isRecognizing = false;
-        document.getElementById('ai-loading-overlay').classList.add('hidden');
         clearCapturePreview();
         ensureCameraActive();
 
-        if (timedOut || (err && err.name === 'AbortError')) {
-          showAlertBanner('다시 찍어주세요.', false);
+        if (err && err.name === 'AbortError') {
+          showUnregisteredBanner('다시 찍어주세요.', false);
           showToast('다시 찍어주세요.');
         } else {
-          const msg = String(err?.message || '');
-          if (msg.includes('400') || msg.includes('403') || msg.toLowerCase().includes('api key')) {
-            showAlertBanner('⚠️ API 키가 올바르지 않습니다. 관리자 설정에서 키를 확인해 주세요.', false);
-          } else if (msg.includes('429')) {
-            showAlertBanner('⚠️ API 요청 한도 초과(429)입니다. 잠시 후 다시 찍어주세요.', false);
-          } else if (msg.includes('404')) {
-            showAlertBanner('⚠️ AI 인식 오류 (HTTP 404) · 관리자 설정에서 연결 테스트를 실행해 주세요.', false);
-          } else {
-            showAlertBanner('⚠️ AI 인식 중 오류가 발생했습니다. 다시 찍어주세요.', false);
-          }
+          const msg = String(err?.message || '알 수 없는 오류');
+          showUnregisteredBanner(`⚠️ AI 인식 오류 (${msg}) · 관리자 설정에서 연결 테스트를 실행해 주세요.`, false);
         }
+      } finally {
+        isRecognizing = false;
+        document.getElementById('ai-loading-overlay').classList.add('hidden');
       }
-    }
-
-    function simulateSnackScan(snackId) {
-      hideUnregisteredBanner();
-      if (snackId === 'unknown') {
-        showUnregisteredBanner('허니버터칩');
-        return;
-      }
-      const snack = state.snacks.find(s => s.id === snackId);
-      if (snack) onSnackRecognized(snack);
-    }
-
-    function onSnackRecognized(snack) {
-      if (scanMode === 'single') {
-        cart = [{ id: snack.id, name: snack.name, price: snack.price, emoji: snack.emoji, qty: 1 }];
-        renderCart();
-        goToSelectStudent();
-      } else {
-        const existing = cart.find(c => c.id === snack.id);
-        if (existing) existing.qty += 1;
-        else cart.push({ id: snack.id, name: snack.name, price: snack.price, emoji: snack.emoji, qty: 1 });
-        renderCart();
-        showToast(`${snack.name} (${snack.price}P) 담김`);
-      }
-    }
-
-    function renderCart() {
-      const totalQty = cart.reduce((acc, c) => acc + c.qty, 0);
-      const totalPoints = cart.reduce((acc, c) => acc + c.price * c.qty, 0);
-      document.getElementById('cart-qty-text').textContent = `${totalQty}개`;
-      document.getElementById('cart-points-text').textContent = `${totalPoints}P`;
-
-      const detail = document.getElementById('multi-cart-detail');
-      const chips = document.getElementById('multi-cart-chips');
-      if (scanMode === 'multi' && totalQty > 0) {
-        detail.classList.remove('hidden');
-        chips.innerHTML = cart.map(item => `
-          <span class="cart-chip">${item.emoji || '🍪'} ${escapeHtml(item.name)} ×${item.qty} (${item.price * item.qty}P)</span>
-        `).join('');
-      } else {
-        detail.classList.add('hidden');
-        chips.innerHTML = '';
-      }
-    }
-
-    function clearCart() {
-      cart = [];
-      renderCart();
     }
 
     /* ==========================================================================
-       알림 배너 (좌우 슬라이드 + X 닫기 지원)
+       학년 그리드, 내 포인트 보기 & 결제 흐름
        ========================================================================== */
-    function showAlertBanner(titleText, showRegisterBtn = false) {
-      const banner = document.getElementById('unregistered-banner');
-      document.getElementById('unregistered-title').textContent = titleText;
-      document.getElementById('unregistered-action-wrap').classList.toggle('hidden', !showRegisterBtn);
-      banner.style.transform = 'translateX(0px)';
-      banner.style.opacity = '1';
-      banner.classList.remove('hidden');
-    }
-
-    function showUnregisteredBanner(detectedName) {
-      lastUnknownSnack = detectedName;
-      showAlertBanner(`⚠️ 등록되지 않은 간식입니다 (AI 추정: ${detectedName})`, true);
-    }
-
-    function hideUnregisteredBanner() {
-      const banner = document.getElementById('unregistered-banner');
-      banner.classList.add('hidden');
-      banner.style.transform = 'translateX(0px)';
-      banner.style.opacity = '1';
-      lastUnknownSnack = null;
-    }
-
-    function quickRegisterUnknownSnack() {
-      const nameToFill = lastUnknownSnack || '';
-      hideUnregisteredBanner();
-      openPinModal('admin-register', nameToFill);
-    }
-
-    function setupAlertBannerSwipe() {
-      const banner = document.getElementById('unregistered-banner');
-      let startX = 0;
-      let currentX = 0;
-      let dragging = false;
-
-      banner.addEventListener('touchstart', (e) => {
-        if (e.target.closest('button')) return;
-        startX = e.touches[0].clientX;
-        currentX = 0;
-        dragging = true;
-        banner.classList.add('swiping');
-      }, { passive: true });
-
-      banner.addEventListener('touchmove', (e) => {
-        if (!dragging) return;
-        currentX = e.touches[0].clientX - startX;
-        banner.style.transform = `translateX(${currentX}px)`;
-        banner.style.opacity = String(Math.max(0.25, 1 - Math.abs(currentX) / 220));
-      }, { passive: true });
-
-      banner.addEventListener('touchend', () => {
-        if (!dragging) return;
-        dragging = false;
-        banner.classList.remove('swiping');
-        if (Math.abs(currentX) > 75) {
-          const dir = currentX > 0 ? 1 : -1;
-          banner.style.transform = `translateX(${dir * 120}%)`;
-          banner.style.opacity = '0';
-          setTimeout(hideUnregisteredBanner, 180);
-        } else {
-          banner.style.transform = 'translateX(0px)';
-          banner.style.opacity = '1';
-        }
-      });
-    }
-
-    /* ==========================================================================
-       학생 선택 & 결제 처리
-       ========================================================================== */
-    function goToSelectStudent() {
-      if (!cart.length) return;
-      const totalQty = cart.reduce((a, c) => a + c.qty, 0);
-      const totalCost = cart.reduce((a, c) => a + c.price * c.qty, 0);
-      const first = cart[0];
-
-      document.getElementById('checkout-thumb').textContent = first.emoji || '🍪';
-      document.getElementById('checkout-snack-name').textContent =
-        cart.length === 1 && first.qty === 1 ? first.name : `${first.name} 외 ${totalQty - 1}개`;
-      document.getElementById('checkout-snack-cost').textContent = `${totalCost}P`;
-
-      showScreen('select-student');
-    }
-
-    function cancelCheckout() {
-      if (scanMode === 'single') {
-        cart = [];
-        renderCart();
-      }
-      showScreen('scan');
-    }
-
     function renderGradeGrid(containerId, activeGrade, onSelect) {
-      const box = document.getElementById(containerId);
-      box.innerHTML = GRADES.map(g => `
-        <button type="button" class="grade-btn ${g === activeGrade ? 'active' : ''}" data-grade="${g}">${g}</button>
-      `).join('');
-      box.querySelectorAll('.grade-btn').forEach(btn => {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+      container.innerHTML = '';
+      GRADES.forEach(g => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'grade-btn' + (g === activeGrade ? ' active' : '');
+        btn.textContent = g;
         btn.onclick = () => {
-          const g = btn.dataset.grade;
           renderGradeGrid(containerId, g, onSelect);
           onSelect(g);
         };
+        container.appendChild(btn);
       });
     }
 
     function renderReadonlyStudents() {
       const grid = document.getElementById('readonly-student-grid');
+      if (!grid) return;
       const list = state.students.filter(s => s.grade === readonlyGrade);
       if (!list.length) {
-        grid.innerHTML = `<div style="grid-column:span 2; text-align:center; color:var(--muted); padding:32px 0;">등록된 학생이 없습니다.</div>`;
+        grid.innerHTML = `<div class="card" style="grid-column:1 / -1; text-align:center; color:var(--muted); padding:28px 12px;">등록된 학생이 없습니다.</div>`;
         return;
       }
       grid.innerHTML = list.map(st => `
         <div class="student-card readonly">
-          <div style="font-size:17px; font-weight:900;">${escapeHtml(st.name)}</div>
-          <div style="font-size:16px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
+          <div style="font-size:17px; font-weight:900; color:var(--text);">${escapeHtml(st.name)}</div>
+          <div style="font-size:18px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
         </div>
       `).join('');
     }
 
+    function openCheckoutScreen() {
+      if (!cart.length) return;
+      const item = cart[0];
+      const totalCost = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+      document.getElementById('checkout-thumb').textContent = item.emoji || '🍪';
+      document.getElementById('checkout-snack-name').textContent = item.name;
+      document.getElementById('checkout-snack-cost').textContent = `${totalCost}P`;
+      showScreen('select-student');
+    }
+
+    function cancelCheckout() {
+      cart = [];
+      showScreen('scan');
+    }
+
     function renderCheckoutStudents() {
       const grid = document.getElementById('checkout-student-grid');
+      if (!grid) return;
       const list = state.students.filter(s => s.grade === checkoutGrade);
       if (!list.length) {
-        grid.innerHTML = `<div style="grid-column:span 2; text-align:center; color:var(--muted); padding:32px 0;">등록된 학생이 없습니다.</div>`;
+        grid.innerHTML = `<div class="card" style="grid-column:1 / -1; text-align:center; color:var(--muted); padding:28px 12px;">등록된 학생이 없습니다.</div>`;
         return;
       }
       grid.innerHTML = list.map(st => `
-        <button type="button" class="student-card" onclick="processCheckout('${st.id}')">
+        <button type="button" class="student-card" onclick="completeCheckout('${st.id}')">
           <div style="font-size:17px; font-weight:900; color:var(--text);">${escapeHtml(st.name)}</div>
-          <div style="font-size:15px; font-weight:800; color:var(--success); margin-top:4px;">${st.points}P</div>
+          <div style="font-size:15px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
         </button>
       `).join('');
     }
 
-    function processCheckout(studentId) {
-      const student = state.students.find(s => s.id === studentId);
-      if (!student) return;
+    function completeCheckout(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st || !cart.length) return;
 
-      const totalCost = cart.reduce((a, c) => a + c.price * c.qty, 0);
-      const totalQty = cart.reduce((a, c) => a + c.qty, 0);
+      const totalCost = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
+      const insufficientEl = document.getElementById('insufficient-banner');
 
-      if (student.points < totalCost) {
-        const banner = document.getElementById('insufficient-banner');
-        banner.textContent = `${student.name} 학생의 포인트가 부족합니다 (보유 ${student.points}P / 필요 ${totalCost}P)`;
-        banner.classList.remove('hidden');
+      if (st.points < totalCost) {
+        insufficientEl.textContent = `${st.name} 학생의 포인트가 부족합니다 (보유 ${st.points}P / 필요 ${totalCost}P)`;
+        insufficientEl.classList.remove('hidden');
         return;
       }
 
-      student.points -= totalCost;
-      const summary = cart.map(c => c.qty > 1 ? `${c.name} ×${c.qty}` : c.name).join(', ');
+      insufficientEl.classList.add('hidden');
+      st.points -= totalCost;
+
+      const now = new Date();
+      const summary = cart.map(i => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name)).join(', ');
       state.transactions.unshift({
-        id: 'tx_' + Date.now(),
-        timestamp: Date.now(),
-        dateStr: formatSystemDate(new Date()),
-        studentId: student.id,
-        studentName: student.name,
-        grade: student.grade,
+        id: 'tx_' + now.getTime(),
+        timestamp: now.getTime(),
+        dateStr: formatSystemDate(now),
+        studentId: st.id,
+        studentName: st.name,
+        grade: st.grade,
         summary: summary,
-        totalQty: totalQty,
         totalPoints: totalCost,
         status: 'COMPLETED'
       });
@@ -2480,37 +2570,44 @@ ${snackCatalog}
       }
       saveState();
 
-      document.getElementById('complete-student-name').textContent = `${student.name} 님`;
+      document.getElementById('complete-student-name').textContent = `${st.name} 님`;
       document.getElementById('complete-item-summary').textContent = `${summary} (${totalQty}개)`;
       document.getElementById('complete-deducted').textContent = `-${totalCost}P`;
-      document.getElementById('complete-remaining').textContent = `${student.points}P`;
+      document.getElementById('complete-remaining').textContent = `${st.points}P`;
 
       cart = [];
-      renderCart();
       showScreen('complete');
 
-      let sec = 3;
-      const cdEl = document.getElementById('complete-countdown');
-      cdEl.textContent = `${sec}초 후 자동으로 돌아갑니다`;
       clearInterval(completeTimer);
+      let sec = 3;
+      const countEl = document.getElementById('complete-countdown');
+      countEl.textContent = `${sec}초 후 자동으로 돌아갑니다`;
       completeTimer = setInterval(() => {
         sec -= 1;
         if (sec <= 0) {
           finishCheckoutReturn();
         } else {
-          cdEl.textContent = `${sec}초 후 자동으로 돌아갑니다`;
+          countEl.textContent = `${sec}초 후 자동으로 돌아갑니다`;
         }
       }, 1000);
     }
 
     function finishCheckoutReturn() {
       clearInterval(completeTimer);
+      completeTimer = null;
       showScreen('scan');
     }
 
     /* ==========================================================================
-       최근 거래 내역 (최대 10건 유지 & 개별 선택 환불)
+       최근 거래 내역 (최대 30건 유지 & 항목 선택 시 환불 버튼 표시)
        ========================================================================== */
+    function toggleHistoryTxSelect(txId) {
+      const tx = state.transactions.find(t => t.id === txId);
+      if (!tx || tx.status === 'REFUNDED') return;
+      selectedHistoryTxId = (selectedHistoryTxId === txId) ? null : txId;
+      renderHistoryView();
+    }
+
     function renderHistoryView() {
       const box = document.getElementById('history-list');
       if (!state.transactions.length) {
@@ -2519,9 +2616,13 @@ ${snackCatalog}
       }
       box.innerHTML = state.transactions.map((tx) => {
         const isRefunded = tx.status === 'REFUNDED';
+        const isSelected = !isRefunded && selectedHistoryTxId === tx.id;
         const timeStr = new Date(tx.timestamp).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+        const cardClass = isRefunded
+          ? 'card history-card refunded'
+          : (isSelected ? 'card history-card selected' : 'card history-card');
         return `
-          <div class="card">
+          <div class="${cardClass}" ${!isRefunded ? `onclick="toggleHistoryTxSelect('${tx.id}')"` : ''}>
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
               <div>
                 <div style="font-size:15px; font-weight:800;">
@@ -2536,8 +2637,8 @@ ${snackCatalog}
                 -${tx.totalPoints}P
               </div>
             </div>
-            ${!isRefunded ? `
-              <button type="button" class="btn btn-danger" style="margin-top:10px; padding:10px; font-size:13px;" onclick="confirmRefundTx('${tx.id}')">결제 취소 (환불)</button>
+            ${isSelected ? `
+              <button type="button" class="btn btn-danger" style="margin-top:10px; padding:10px; font-size:13px;" onclick="event.stopPropagation(); confirmRefundTx('${tx.id}')">환불하기</button>
             ` : ''}
           </div>
         `;
@@ -2556,6 +2657,7 @@ ${snackCatalog}
           const st = state.students.find(s => s.id === tx.studentId);
           if (st) st.points += tx.totalPoints;
           tx.status = 'REFUNDED';
+          selectedHistoryTxId = null;
           saveState();
           renderHistoryView();
           showToast(`${tx.studentName} 학생에게 ${tx.totalPoints}P가 환불되었습니다.`);
@@ -2586,22 +2688,27 @@ ${snackCatalog}
       }
       renderPinDots();
       document.getElementById('pin-modal').classList.remove('hidden');
+      resetAdminIdleTimer();
     }
 
     function closePinModal() {
       document.getElementById('pin-modal').classList.add('hidden');
+      if (currentScreen !== 'admin' && currentScreen !== 'history') {
+        clearAdminIdleTimer();
+      }
     }
 
     function renderPinDots() {
       const dots = document.querySelectorAll('#pin-dots .pin-dot');
-      dots.forEach((d, idx) => {
-        d.classList.toggle('filled', idx < pinBuffer.length);
+      dots.forEach((dot, idx) => {
+        dot.classList.toggle('filled', idx < pinBuffer.length);
       });
     }
 
     function pressPinDigit(digit) {
       if (pinBuffer.length >= 4) return;
-      pinBuffer += digit;
+      pinBuffer += String(digit);
+      document.getElementById('pin-error-msg').textContent = '';
       renderPinDots();
       if (pinBuffer.length === 4) {
         setTimeout(verifyPinEntry, 120);
@@ -2757,7 +2864,6 @@ ${snackCatalog}
       saveState();
       closeSnackModal();
       renderAdminSnacks();
-      renderSimulatorChips();
       showToast('간식이 저장되었습니다.');
     }
 
@@ -2773,7 +2879,6 @@ ${snackCatalog}
           state.snacks = state.snacks.filter(s => s.id !== snackId);
           saveState();
           renderAdminSnacks();
-          renderSimulatorChips();
           showToast('삭제되었습니다.');
         }
       );
@@ -3400,7 +3505,6 @@ ${snackCatalog}
       updateApiBanner();
       renderAdminSnacks();
       renderAdminStudents();
-      renderSimulatorChips();
       return true;
     }
 
@@ -3496,23 +3600,13 @@ ${snackCatalog}
         .replace(/'/g, '&#39;');
     }
 
-    function renderSimulatorChips() {
-      const box = document.getElementById('simulator-chips');
-      box.innerHTML = state.snacks.map(sn => `
-        <button type="button" class="sim-chip" onclick="simulateSnackScan('${sn.id}')">${sn.emoji || '🍪'} ${escapeHtml(sn.name)} (${sn.price}P)</button>
-      `).join('') + `
-        <button type="button" class="sim-chip" style="border-color:#FDE047; background:#FEFCE8; color:#92400E;" onclick="simulateSnackScan('unknown')">⚠️ 미등록 간식 테스트</button>
-      `;
-    }
-
     /* ==========================================================================
        초기 부팅
        ========================================================================== */
     window.addEventListener('DOMContentLoaded', () => {
       updateApiBanner();
-      setScanMode('single');
-      renderSimulatorChips();
       setupAlertBannerSwipe();
+      setupAdminIdleWatcher();
       startCamera();
     });
   </script>
