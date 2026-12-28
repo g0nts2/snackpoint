@@ -1155,6 +1155,92 @@
       margin-top: 12px;
       text-align: center;
     }
+
+    /* 쿠폰 배지 및 결제 방식 선택 버튼 */
+    .coupon-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #6D28D9;
+      background: #F3E8FF;
+      border: 1px solid #DDD6FE;
+      padding: 2px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .btn-purple {
+      background: #7C3AED;
+      color: #FFFFFF;
+    }
+
+    .btn-purple:active {
+      background: #6D28D9;
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* 실시간 원격 동기화 상태 표시 */
+    .sync-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: #CBD5E1;
+      flex-shrink: 0;
+      display: inline-block;
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .sync-dot.online {
+      background: #16A34A;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2);
+    }
+
+    .sync-dot.syncing {
+      background: #2563EB;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
+    }
+
+    .sync-dot.error {
+      background: #DC2626;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.2);
+    }
+
+    .cloud-status-box {
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 800;
+      line-height: 1.45;
+      margin-bottom: 10px;
+      background: #F1F5F9;
+      border: 1px solid var(--border);
+      color: #475569;
+    }
+
+    .cloud-status-box.online {
+      background: #F0FDF4;
+      border-color: #BBF7D0;
+      color: #166534;
+    }
+
+    .cloud-status-box.error {
+      background: #FEF2F2;
+      border-color: #FECACA;
+      color: #991B1B;
+    }
+
+    .cloud-remote-panel {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed var(--border);
+    }
   </style>
 </head>
 <body>
@@ -1177,6 +1263,7 @@
             </svg>
           </div>
           <div class="brand-title">BPM Market</div>
+          <span id="header-sync-dot" class="sync-dot" title="로컬 저장 모드 (원격 미연결)"></span>
         </div>
         <div class="header-actions">
           <button type="button" id="camera-reset-btn" class="icon-btn" title="카메라 재시작" aria-label="카메라 재시작" onclick="resetCamera()">
@@ -1264,7 +1351,10 @@
           <button type="button" class="icon-btn" onclick="showScreen('scan')">←</button>
           <div style="font-size:18px; font-weight:900;">내 포인트 보기</div>
         </div>
-        <span style="font-size:12px; font-weight:700; color:var(--muted); background:#E2E8F0; padding:5px 10px; border-radius:999px;">조회 전용</span>
+        <div class="header-actions">
+          <span id="check-points-idle-timer" class="idle-timer-badge" title="자동 복귀 남은 시간">⏱ 05:00</span>
+          <span style="font-size:12px; font-weight:700; color:var(--muted); background:#E2E8F0; padding:5px 10px; border-radius:999px; white-space:nowrap;">조회 전용</span>
+        </div>
       </div>
       <div class="grade-grid" id="readonly-grade-grid"></div>
       <div class="student-grid" id="readonly-student-grid"></div>
@@ -1319,6 +1409,7 @@
         <div class="card" style="width:100%; padding:22px 14px;">
           <div style="font-size:13px; font-weight:700; color:var(--muted); margin-bottom:4px;">남은 포인트</div>
           <div id="complete-remaining" style="font-size:38px; font-weight:900; color:var(--success);">7P</div>
+          <div id="complete-remaining-coupons" class="hidden" style="margin-top:8px;"></div>
         </div>
 
         <div id="complete-countdown" style="font-size:13.5px; color:var(--muted); font-weight:700; margin:6px 0 14px;">
@@ -1386,102 +1477,151 @@
         </div>
         <div class="student-list-toolbar">
           <span id="admin-student-count" style="font-size:12px; font-weight:700; color:var(--muted);"></span>
-          <button type="button" id="student-sort-btn" class="sort-toggle-btn" onclick="sortStudentsAlphabetically()">가나다순 정렬</button>
+          <button type="button" id="student-sort-btn" class="sort-toggle-btn" onclick="toggleStudentSort()">가나다순 정렬</button>
         </div>
         <div id="admin-student-list"></div>
       </div>
 
-      <!-- Admin Tab 3: Settings -->
+      <!-- Admin Tab 3: Settings (API Key, PIN, Backup) -->
       <div id="admin-panel-settings" class="hidden">
         <div class="card">
-          <div style="font-size:16px; font-weight:800; margin-bottom:8px;">🔑 Gemini API 설정</div>
+          <div style="font-size:15px; font-weight:900; margin-bottom:10px;">🔑 Gemini AI API 설정</div>
           <div class="form-group">
-            <label class="form-label">Gemini API Key</label>
+            <label class="form-label" for="api-key-input">Gemini API 키</label>
             <div class="api-key-row">
-              <input type="password" id="api-key-input" class="form-input" placeholder="AIzaSy... API 키를 입력하세요" autocomplete="off" />
-              <button type="button" id="toggle-api-key-btn" class="btn btn-secondary btn-sm" style="height:42px;" onclick="toggleApiKeyVisibility()">보기</button>
+              <input type="password" id="api-key-input" class="form-input" placeholder="AIza..." autocomplete="off" />
+              <button type="button" id="toggle-api-key-btn" class="btn btn-secondary btn-sm" onclick="toggleApiKeyVisibility()">보기</button>
             </div>
           </div>
           <div class="form-group">
-            <label class="form-label">인식 모델 우선순위</label>
+            <label class="form-label" for="model-pref-select">AI 모델 우선순위</label>
             <select id="model-pref-select" class="form-input">
-              <option value="auto">자동 선택 (추천 · 사용 가능한 빠른 모델 자동 연결)</option>
-              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (가장 빠름 · 추천)</option>
-              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite (경량 안정)</option>
-              <option value="gemini-3.6-flash">gemini-3.6-flash (정확도 균형)</option>
-              <option value="gemini-3.8-flash">gemini-3.8-flash (최신 고성능)</option>
+              <option value="auto">자동 선택 (권장 · 최신 Flash 우선)</option>
+              <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+              <option value="gemini-3.1-flash-lite">gemini-3.1-flash-lite</option>
+              <option value="gemini-3.6-flash">gemini-3.6-flash</option>
+              <option value="gemini-3.8-flash">gemini-3.8-flash</option>
               <option value="gemini-3-flash-preview">gemini-3-flash-preview</option>
+              <option value="gemini-2.5-flash-lite">gemini-2.5-flash-lite</option>
+              <option value="gemini-2.5-flash">gemini-2.5-flash</option>
             </select>
           </div>
           <div style="display:grid; grid-template-columns:1fr 1.6fr; gap:8px;">
-            <button type="button" class="btn btn-secondary" onclick="saveApiSettings()">저장</button>
-            <button type="button" id="api-test-btn" class="btn btn-primary" onclick="saveAndTestApiSettings()">⚡ 저장 & 연결 테스트</button>
+            <button type="button" class="btn btn-secondary" style="padding:11px; font-size:13px;" onclick="saveApiSettings()">저장</button>
+            <button type="button" id="api-test-btn" class="btn btn-primary" style="padding:11px; font-size:13px;" onclick="saveAndTestApiSettings()">⚡ 저장 & 연결 테스트</button>
           </div>
           <div id="api-test-result" class="api-test-box hidden"></div>
         </div>
 
+        <!-- 원격 실시간 동기화 & 원격 제어 카드 -->
         <div class="card">
-          <div style="font-size:16px; font-weight:800; margin-bottom:8px;">🔐 관리자 PIN 변경</div>
-          <div class="form-group">
-            <label class="form-label">새 PIN (숫자 4자리)</label>
-            <input type="password" inputmode="numeric" maxlength="4" id="new-pin-input" class="form-input" placeholder="예: 1234" />
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+            <div style="font-size:15px; font-weight:900;">☁️ 원격 실시간 동기화</div>
+            <span id="cloud-env-badge" style="font-size:11px; font-weight:800; color:var(--muted); background:#F1F5F9; padding:3px 8px; border-radius:999px;">미연결</span>
           </div>
-          <button type="button" class="btn btn-secondary" onclick="changeAdminPin()">PIN 변경 저장</button>
+          <div style="font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.45;">
+            노트북과 토스프론트1을 같은 <b>매장 코드</b>로 연결하면 과자 등록·포인트·쿠폰·거래 내역이 1초 만에 양쪽 기기에 자동 반영됩니다.
+          </div>
+
+          <div id="cloud-status-box" class="cloud-status-box">⚪ 로컬 모드 (연결 전)</div>
+
+          <div class="form-group">
+            <label class="form-label" for="cloud-store-code-input">매장 동기화 코드 (노트북과 키오스크에 동일하게 입력)</label>
+            <input type="text" id="cloud-store-code-input" class="form-input" placeholder="예: bpm-main" autocomplete="off" />
+          </div>
+
+          <div id="cloud-external-config-wrap" class="form-group">
+            <label class="form-label" for="cloud-config-input">클라우드 연결 설정 (외부 기기·APK 연동용 JSON)</label>
+            <textarea id="cloud-config-input" class="backup-textarea" style="min-height:76px; margin-bottom:4px;" placeholder='{"apiKey":"...","authDomain":"...","projectId":"...","appId":"..."}'></textarea>
+            <div style="font-size:11px; color:var(--muted); line-height:1.4;">
+              ※ 내장 클라우드 환경에서는 비워두고 바로 연결할 수 있으며, 토스프론트1 APK와 노트북을 연결할 때만 같은 연결 설정을 붙여넣어 주세요.
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1.5fr 1fr; gap:8px;">
+            <button type="button" id="cloud-connect-btn" class="btn btn-primary" style="padding:11px; font-size:13px;" onclick="connectCloudSyncFromUI()">🔗 실시간 연결</button>
+            <button type="button" id="cloud-disconnect-btn" class="btn btn-secondary" style="padding:11px; font-size:13px;" onclick="disconnectCloudSync(true)">연결 해제</button>
+          </div>
+
+          <div id="cloud-remote-panel" class="cloud-remote-panel hidden">
+            <div style="font-size:12px; font-weight:800; color:var(--muted); margin-bottom:8px;">📡 키오스크 원격 제어 & 수동 동기화</div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+              <button type="button" class="btn btn-sky" style="padding:10px; font-size:12px;" onclick="sendRemoteCommand('reset-camera')">📷 카메라 재시작</button>
+              <button type="button" class="btn btn-yellow" style="padding:10px; font-size:12px;" onclick="sendRemoteCommand('go-scan')">🏠 초기화면 복귀</button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button type="button" class="btn btn-outline" style="padding:9px; font-size:12px;" onclick="forceUploadStateToCloud()">⬆️ 내 데이터 올리기</button>
+              <button type="button" class="btn btn-outline" style="padding:9px; font-size:12px;" onclick="forceDownloadStateFromCloud()">⬇️ 클라우드 받기</button>
+            </div>
+          </div>
         </div>
 
         <div class="card">
-          <div style="font-size:16px; font-weight:800; margin-bottom:6px;">💾 데이터 백업 및 복원</div>
-          <div style="font-size:12px; color:var(--muted); line-height:1.5; margin-bottom:10px;">
-            학생·간식·포인트·차감 기록·PIN·API 키를 텍스트로 복사해 메모장이나 카톡에 보관한 뒤, 새 앱에 붙여넣어 복원할 수 있습니다.
+          <div style="font-size:15px; font-weight:900; margin-bottom:10px;">🔐 관리자 PIN 변경</div>
+          <div class="form-group" style="margin-bottom:10px;">
+            <label class="form-label" for="new-pin-input">새 4자리 숫자 PIN</label>
+            <input type="password" id="new-pin-input" class="form-input" inputmode="numeric" maxlength="4" placeholder="4자리 숫자 입력" />
           </div>
-          <textarea id="backup-text-area" class="backup-textarea" placeholder="복원할 백업 텍스트를 여기에 붙여넣거나, 아래 버튼으로 현재 데이터를 복사하세요."></textarea>
-          <div style="display:flex; gap:8px; margin-bottom:10px;">
-            <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="copyBackupText()">📋 백업 텍스트 복사</button>
-            <button type="button" class="btn btn-success btn-sm" style="flex:1;" onclick="restoreFromBackupText()">📥 텍스트로 복원</button>
+          <button type="button" class="btn btn-primary" style="padding:11px; font-size:13.5px;" onclick="changeAdminPin()">PIN 변경 저장</button>
+        </div>
+
+        <div class="card">
+          <div style="font-size:15px; font-weight:900; margin-bottom:6px;">💾 데이터 백업 · 복원</div>
+          <div style="font-size:12px; color:var(--muted); margin-bottom:10px; line-height:1.45;">
+            간식·학생·포인트·쿠폰·차감 기록·거래 내역(최대 30건)·API 키를 백업하거나 복원할 수 있습니다.
           </div>
-          <div style="display:flex; gap:8px; padding-top:8px; border-top:1px solid var(--border);">
-            <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="exportBackupJson()">파일 내보내기</button>
-            <button type="button" class="btn btn-secondary btn-sm" style="flex:1;" onclick="document.getElementById('import-json-input').click()">파일 불러오기</button>
-            <input type="file" id="import-json-input" accept=".json" class="hidden" onchange="importBackupJson(event)" />
+          <textarea id="backup-text-area" class="backup-textarea" placeholder="복원할 백업 텍스트를 여기에 붙여넣거나, 아래 복사 버튼을 눌러 백업 텍스트를 생성하세요."></textarea>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <button type="button" class="btn btn-primary" style="padding:10px; font-size:12.5px;" onclick="copyBackupText()">📋 백업 텍스트 복사</button>
+            <button type="button" class="btn btn-success" style="padding:10px; font-size:12.5px;" onclick="restoreFromBackupText()">📥 텍스트로 복원</button>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <button type="button" class="btn btn-outline" style="padding:10px; font-size:12.5px;" onclick="exportBackupJson()">파일 내보내기</button>
+            <button type="button" class="btn btn-outline" style="padding:10px; font-size:12.5px;" onclick="document.getElementById('backup-file-input').click()">파일 불러오기</button>
+            <input type="file" id="backup-file-input" accept=".json,application/json" class="hidden" onchange="importBackupJson(event)" />
           </div>
         </div>
       </div>
     </div>
+
+    <!-- TOAST -->
+    <div id="toast" class="toast hidden"></div>
   </div>
 
-  <!-- TOAST -->
-  <div id="toast" class="toast hidden"></div>
+  <!-- =========================================================
+       MODALS
+       ========================================================= -->
 
   <!-- PIN MODAL -->
   <div id="pin-modal" class="modal-backdrop hidden">
-    <div class="modal-box" style="text-align:center;">
-      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+    <div class="modal-box">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">
         <div id="pin-modal-title" style="font-size:17px; font-weight:900;">관리자 PIN 입력</div>
         <div style="display:flex; align-items:center; gap:6px;">
           <span id="pin-idle-timer" class="idle-timer-badge" title="자동 복귀 남은 시간">⏱ 05:00</span>
           <button type="button" class="icon-btn" style="width:34px; height:34px; font-size:15px;" onclick="closePinModal()">✕</button>
         </div>
       </div>
-      <div id="pin-modal-desc" style="font-size:12.5px; color:var(--muted); margin-top:6px;">4자리 숫자를 입력하세요.</div>
+      <div id="pin-modal-desc" style="font-size:12.5px; color:var(--muted);">4자리 숫자를 입력하세요.</div>
       <div id="pin-dots" class="pin-dots">
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
         <div class="pin-dot"></div>
       </div>
-      <div id="pin-error-msg" style="font-size:12px; font-weight:800; color:var(--error); min-height:18px;"></div>
+      <div id="pin-error-msg" style="min-height:18px; font-size:12px; font-weight:700; color:var(--error); text-align:center;"></div>
       <div class="pin-pad">
-        <button type="button" class="pin-key" onclick="pressPinDigit('1')">1</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('2')">2</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('3')">3</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('4')">4</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('5')">5</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('6')">6</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('7')">7</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('8')">8</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('9')">9</button>
-        <button type="button" class="pin-key" style="font-size:14px;" onclick="clearPinDigits()">초기화</button>
-        <button type="button" class="pin-key" onclick="pressPinDigit('0')">0</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(1)">1</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(2)">2</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(3)">3</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(4)">4</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(5)">5</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(6)">6</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(7)">7</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(8)">8</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(9)">9</button>
+        <button type="button" class="pin-key" style="font-size:13px;" onclick="clearPinDigits()">초기화</button>
+        <button type="button" class="pin-key" onclick="pressPinDigit(0)">0</button>
         <button type="button" class="pin-key" onclick="backspacePinDigit()">⌫</button>
       </div>
     </div>
@@ -1526,7 +1666,7 @@
     </div>
   </div>
 
-  <!-- STUDENT MODAL (신규 등록 시 기본 0P) -->
+  <!-- STUDENT MODAL (신규 등록 시 기본 0P · 보유 쿠폰 0장) -->
   <div id="student-modal" class="modal-backdrop hidden">
     <div class="modal-box">
       <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
@@ -1549,7 +1689,32 @@
           <button type="button" class="stepper-btn" onclick="adjustNumberInput('student-points-input', 1, 0)">+1</button>
         </div>
       </div>
+      <div class="form-group">
+        <label class="form-label">🎟️ 보유 쿠폰 (모든 과자 1개 무료 · 포인트 초기화 시 유지)</label>
+        <div class="stepper-row">
+          <button type="button" class="stepper-btn" onclick="adjustNumberInput('student-coupons-input', -1, 0)">-1</button>
+          <input type="number" id="student-coupons-input" class="form-input" style="text-align:center; font-weight:900;" value="0" min="0" step="1" />
+          <button type="button" class="stepper-btn" onclick="adjustNumberInput('student-coupons-input', 1, 0)">+1</button>
+        </div>
+      </div>
       <button type="button" class="btn btn-primary" onclick="saveStudentModal()">저장하기</button>
+    </div>
+  </div>
+
+  <!-- PAYMENT METHOD MODAL (쿠폰 보유 학생 결제 방식 선택) -->
+  <div id="payment-method-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:8px;">
+        <div style="font-size:17px; font-weight:900;">결제 방법 선택</div>
+        <button type="button" class="icon-btn" style="width:34px; height:34px; font-size:15px;" onclick="closePaymentMethodModal()">✕</button>
+      </div>
+      <div id="payment-student-info" style="font-size:14px; font-weight:800; color:var(--text);"></div>
+      <div id="payment-snack-info" style="font-size:13px; color:var(--muted); margin-top:4px; margin-bottom:14px;"></div>
+      <div class="btn-stack">
+        <button type="button" id="payment-coupon-btn" class="btn btn-purple" onclick="confirmPaymentMethod('coupon')">🎟️ 쿠폰 사용하기 (무료)</button>
+        <button type="button" id="payment-points-btn" class="btn btn-primary" onclick="confirmPaymentMethod('points')">💰 포인트로 결제하기</button>
+        <button type="button" class="btn btn-secondary" onclick="closePaymentMethodModal()">취소</button>
+      </div>
     </div>
   </div>
 
@@ -1647,6 +1812,10 @@
     const API_KEY_STORAGE = 'snackpoint_gemini_api_key';
     const MODEL_PREF_STORAGE = 'snackpoint_gemini_model_pref';
     const VERIFIED_MODEL_STORAGE = 'snackpoint_gemini_verified_model';
+    const CLOUD_CONFIG_STORAGE = 'snackpoint_cloud_config_v1';
+    const CLOUD_STORE_CODE_STORAGE = 'snackpoint_cloud_store_code_v1';
+    const CLOUD_ENABLED_STORAGE = 'snackpoint_cloud_enabled_v1';
+    const DEVICE_ID_STORAGE = 'snackpoint_device_id_v1';
     const AI_TIMEOUT_MS = 5000;
     const MAX_TRANSACTIONS = 30;
     const ADMIN_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
@@ -1687,8 +1856,43 @@
     };
 
     /* ==========================================================================
-       앱 상태 및 저장/불러오기
+       앱 상태 및 저장/불러오기 (iframe/WebView 저장소 차단 시 메모리 자동 폴백)
        ========================================================================== */
+    const memoryStorage = {};
+
+    function safeStorageGet(key) {
+      try {
+        return window.localStorage.getItem(key);
+      } catch (_) {
+        return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
+      }
+    }
+
+    function safeStorageSet(key, value) {
+      memoryStorage[key] = String(value);
+      try {
+        window.localStorage.setItem(key, String(value));
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function safeStorageRemove(key) {
+      delete memoryStorage[key];
+      try {
+        window.localStorage.removeItem(key);
+      } catch (_) {}
+    }
+
+    function normalizeStudent(st) {
+      return {
+        ...st,
+        points: Math.max(0, parseInt(st.points, 10) || 0),
+        coupons: Math.max(0, parseInt(st.coupons, 10) || 0)
+      };
+    }
+
     let state = loadState();
     let currentScreen = 'scan';
     let adminIdleTimer = null;
@@ -1704,6 +1908,7 @@
     let deductingStudentId = null;
     let editingLogId = null;
     let selectedHistoryTxId = null;
+    let pendingPaymentStudentId = null;
 
     let cameraStream = null;
     let isRecognizing = false;
@@ -1722,40 +1927,59 @@
 
     function loadState() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        const raw = safeStorageGet(STORAGE_KEY);
+        if (!raw) {
+          const init = JSON.parse(JSON.stringify(DEFAULT_DATA));
+          init.students = init.students.map(normalizeStudent);
+          return init;
+        }
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed.snacks)) parsed.snacks = JSON.parse(JSON.stringify(DEFAULT_DATA.snacks));
-        if (!Array.isArray(parsed.students)) parsed.students = JSON.parse(JSON.stringify(DEFAULT_DATA.students));
+        if (!Array.isArray(parsed.students)) {
+          parsed.students = JSON.parse(JSON.stringify(DEFAULT_DATA.students)).map(normalizeStudent);
+        } else {
+          parsed.students = parsed.students.map(normalizeStudent);
+        }
         if (!Array.isArray(parsed.transactions)) parsed.transactions = [];
         if (parsed.transactions.length > MAX_TRANSACTIONS) {
           parsed.transactions = parsed.transactions.slice(0, MAX_TRANSACTIONS);
         }
         if (!Array.isArray(parsed.deductionLogs)) parsed.deductionLogs = [];
+        if (parsed.pin === undefined) parsed.pin = null;
         return parsed;
-      } catch (e) {
-        return JSON.parse(JSON.stringify(DEFAULT_DATA));
+      } catch (_) {
+        const init = JSON.parse(JSON.stringify(DEFAULT_DATA));
+        init.students = init.students.map(normalizeStudent);
+        return init;
       }
     }
 
-    function saveState() {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch (e) {
-        showToast('데이터 저장 공간이 부족합니다.');
+    function saveState(skipCloudPush = false) {
+      safeStorageSet(STORAGE_KEY, JSON.stringify(state));
+      if (!skipCloudPush) {
+        scheduleCloudPush();
       }
+    }
+
+    function getDeviceId() {
+      let id = safeStorageGet(DEVICE_ID_STORAGE);
+      if (!id) {
+        id = 'dev_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now().toString(36);
+        safeStorageSet(DEVICE_ID_STORAGE, id);
+      }
+      return id;
     }
 
     function getApiKey() {
-      return (localStorage.getItem(API_KEY_STORAGE) || '').trim();
+      return (safeStorageGet(API_KEY_STORAGE) || '').trim();
     }
 
     function getModelPref() {
-      return localStorage.getItem(MODEL_PREF_STORAGE) || 'auto';
+      return safeStorageGet(MODEL_PREF_STORAGE) || 'auto';
     }
 
     function getVerifiedModel() {
-      return (localStorage.getItem(VERIFIED_MODEL_STORAGE) || '').trim();
+      return (safeStorageGet(VERIFIED_MODEL_STORAGE) || '').trim();
     }
 
     function formatSystemDate(dateObj = new Date()) {
@@ -1808,7 +2032,7 @@
     }
 
     function isProtectedAreaActive() {
-      return currentScreen === 'admin' || currentScreen === 'history' || isPinModalOpen();
+      return currentScreen === 'admin' || currentScreen === 'history' || currentScreen === 'check-points' || isPinModalOpen();
     }
 
     function formatIdleTime(ms) {
@@ -1825,7 +2049,7 @@
       const text = formatIdleTime(remaining);
       const isWarning = remaining <= 30000;
 
-      ['admin-idle-timer', 'history-idle-timer', 'pin-idle-timer'].forEach(id => {
+      ['admin-idle-timer', 'history-idle-timer', 'check-points-idle-timer', 'pin-idle-timer'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         el.textContent = text;
@@ -1873,6 +2097,7 @@
       clearAdminIdleTimer();
       closeSnackModal();
       closeStudentModal();
+      closePaymentMethodModal();
       closeConfirmModal();
       closeDeductReasonModal();
       closeStudentManageModal();
@@ -1916,7 +2141,7 @@
         if (el) el.classList.toggle('hidden', s !== screenName);
       });
 
-      if (screenName === 'admin' || screenName === 'history') {
+      if (screenName === 'admin' || screenName === 'history' || screenName === 'check-points') {
         resetAdminIdleTimer();
       } else if (!isPinModalOpen()) {
         clearAdminIdleTimer();
@@ -1932,10 +2157,12 @@
         });
         renderReadonlyStudents();
       } else if (screenName === 'select-student') {
-        document.getElementById('insufficient-banner').classList.add('hidden');
+        const insuffEl = document.getElementById('insufficient-banner');
+        if (insuffEl) insuffEl.classList.add('hidden');
         renderGradeGrid('checkout-grade-grid', checkoutGrade, (g) => {
           checkoutGrade = g;
-          document.getElementById('insufficient-banner').classList.add('hidden');
+          const banner = document.getElementById('insufficient-banner');
+          if (banner) banner.classList.add('hidden');
           renderCheckoutStudents();
         });
         renderCheckoutStudents();
@@ -1943,21 +2170,26 @@
         selectedHistoryTxId = null;
         renderHistoryView();
       } else if (screenName === 'admin') {
-        document.getElementById('admin-system-date').textContent = formatSystemDate(new Date());
+        const dateEl = document.getElementById('admin-system-date');
+        if (dateEl) dateEl.textContent = formatSystemDate(new Date());
         renderAdminSnacks();
         renderGradeGrid('admin-grade-grid', adminGrade, (g) => {
           adminGrade = g;
           renderAdminStudents();
         });
         renderAdminStudents();
-        document.getElementById('api-key-input').value = getApiKey();
-        document.getElementById('model-pref-select').value = getModelPref();
+        const apiInput = document.getElementById('api-key-input');
+        const modelSel = document.getElementById('model-pref-select');
+        if (apiInput) apiInput.value = getApiKey();
+        if (modelSel) modelSel.value = getModelPref();
         const verified = getVerifiedModel();
         if (verified && getApiKey()) {
           showApiTestResult('success', `✅ 최근 확인된 연결 모델: ${verified}`);
         } else {
           hideApiTestResult();
         }
+        syncCloudSettingsInputs();
+        updateCloudStatusUI();
       }
     }
 
@@ -2165,7 +2397,8 @@
         }
       }
 
-      const maxDim = 640;
+      // 인식률은 유지하면서 업로드·AI 분석 속도를 높이기 위해 480px · 품질 0.72로 경량화
+      const maxDim = 480;
       const scale = Math.min(1, maxDim / Math.max(sw, sh));
       canvas.width = Math.max(1, Math.round(sw * scale));
       canvas.height = Math.max(1, Math.round(sh * scale));
@@ -2173,7 +2406,7 @@
       // AI가 글자를 정확히 읽도록 원본(비반전) 중앙 크롭 이미지를 추출
       ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-      const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
       return croppedDataUrl.split(',')[1];
     }
 
@@ -2211,7 +2444,7 @@
       event.target.value = '';
       if (!file) return;
 
-      resizeImageFile(file, 640, (dataUrl, base64, mimeType) => {
+      resizeImageFile(file, 480, (dataUrl, base64, mimeType) => {
         const preview = document.getElementById('captured-preview');
         preview.src = dataUrl;
         preview.classList.remove('hidden');
@@ -2230,7 +2463,7 @@
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.82);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
           callback(dataUrl, dataUrl.split(',')[1], 'image/jpeg');
         };
         img.src = e.target.result;
@@ -2347,7 +2580,7 @@
         }
         try {
           const parsed = await trySingleGeminiModel(apiKey, modelName, payload, signal);
-          localStorage.setItem(VERIFIED_MODEL_STORAGE, modelName);
+          safeStorageSet(VERIFIED_MODEL_STORAGE, modelName);
           return parsed;
         } catch (err) {
           if (err && err.name === 'AbortError') throw err;
@@ -2374,7 +2607,7 @@
           }
           try {
             const parsed = await trySingleGeminiModel(apiKey, modelName, payload, signal);
-            localStorage.setItem(VERIFIED_MODEL_STORAGE, modelName);
+            safeStorageSet(VERIFIED_MODEL_STORAGE, modelName);
             return parsed;
           } catch (err) {
             if (err && err.name === 'AbortError') throw err;
@@ -2403,20 +2636,16 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
 
+      // 입력 토큰을 줄이기 위해 간식 목록을 간결한 파이프(|) 형식으로 전달
       const snackCatalog = state.snacks.map(s =>
-        `- ID: "${s.id}", 이름: "${s.name}", 키워드: "${s.keywords || ''}"`
+        `${s.id}|${s.name}|${s.keywords || ''}`
       ).join('\n');
 
-      const prompt = `당신은 한국 학원 매점의 과자 인식기입니다.
-사진에서 사람, 얼굴, 손, 옷(옷의 영문 로고·글씨 포함), 뒷배경 물체는 모두 완전히 무시하세요.
-오직 화면 중앙·전경에 카메라 가까이 비추고 있는 '과자/간식 봉지(또는 포장)' 하나에만 집중하여 아래 등록된 간식 목록과 일치하는지 판별하세요.
-과자 봉지 앞면/뒷면의 제품명, 브랜드, 색상, 디자인, 키워드를 종합해 판단하고, 과자가 전혀 보이지 않을 때만 matched를 false로 답하세요.
-
-[등록된 간식 목록]
+      // 응답 속도를 높이기 위해 프롬프트와 JSON 출력 키를 최소화
+      const prompt = `한국 매점 과자 판별기. 사람·얼굴·손·옷(영문 로고 포함)·배경은 무시하고 중앙 전경의 과자 봉지 1개만 보고 목록(ID|이름|키워드)에서 일치 항목을 찾으세요. 과자가 없으면 m:false.
+[목록]
 ${snackCatalog}
-
-반드시 아래 JSON 형식으로만 답하세요:
-{"matched": true 또는 false, "matchedSnackId": "목록의 ID 또는 null", "detectedName": "한국어 과자 추정 이름"}`;
+JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
 
       try {
         const res = await callGeminiAPI(apiKey, {
@@ -2429,14 +2658,19 @@ ${snackCatalog}
           }],
           generationConfig: {
             responseMimeType: 'application/json',
-            temperature: 0.1
+            temperature: 0.1,
+            maxOutputTokens: 100
           }
         }, controller.signal);
 
         clearTimeout(timeoutId);
 
-        if (res && res.matched && res.matchedSnackId) {
-          const found = state.snacks.find(s => s.id === res.matchedSnackId);
+        const isMatched = Boolean(res && (res.m === true || res.matched === true));
+        const matchedId = res ? (res.id || res.matchedSnackId || null) : null;
+        const detectedRaw = res ? (res.n || res.detectedName || '') : '';
+
+        if (isMatched && matchedId) {
+          const found = state.snacks.find(s => s.id === matchedId);
           if (found) {
             cart = [{ snackId: found.id, name: found.name, price: found.price, emoji: found.emoji || '🍪', qty: 1 }];
             openCheckoutScreen();
@@ -2445,7 +2679,7 @@ ${snackCatalog}
         }
 
         // 미등록 간식 안내 후 실시간 카메라로 복귀
-        const detectedName = (res && res.detectedName) ? String(res.detectedName) : '미등록 간식';
+        const detectedName = detectedRaw ? String(detectedRaw) : '미등록 간식';
         clearCapturePreview();
         ensureCameraActive();
         showUnregisteredBanner(`⚠️ 등록되지 않은 간식입니다 (${detectedName})`, true, detectedName);
@@ -2495,12 +2729,16 @@ ${snackCatalog}
         grid.innerHTML = `<div class="card" style="grid-column:1 / -1; text-align:center; color:var(--muted); padding:28px 12px;">등록된 학생이 없습니다.</div>`;
         return;
       }
-      grid.innerHTML = list.map(st => `
-        <div class="student-card readonly">
-          <div style="font-size:17px; font-weight:900; color:var(--text);">${escapeHtml(st.name)}</div>
-          <div style="font-size:18px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
-        </div>
-      `).join('');
+      grid.innerHTML = list.map(st => {
+        const coupons = Math.max(0, parseInt(st.coupons, 10) || 0);
+        return `
+          <div class="student-card readonly">
+            <div style="font-size:17px; font-weight:900; color:var(--text);">${escapeHtml(st.name)}</div>
+            <div style="font-size:18px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
+            ${coupons > 0 ? `<div style="margin-top:6px;"><span class="coupon-badge">🎟️ 쿠폰 ${coupons}장</span></div>` : ''}
+          </div>
+        `;
+      }).join('');
     }
 
     function openCheckoutScreen() {
@@ -2515,6 +2753,7 @@ ${snackCatalog}
     }
 
     function cancelCheckout() {
+      closePaymentMethodModal();
       cart = [];
       showScreen('scan');
     }
@@ -2527,30 +2766,94 @@ ${snackCatalog}
         grid.innerHTML = `<div class="card" style="grid-column:1 / -1; text-align:center; color:var(--muted); padding:28px 12px;">등록된 학생이 없습니다.</div>`;
         return;
       }
-      grid.innerHTML = list.map(st => `
-        <button type="button" class="student-card" onclick="completeCheckout('${st.id}')">
-          <div style="font-size:17px; font-weight:900; color:var(--text);">${escapeHtml(st.name)}</div>
-          <div style="font-size:15px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
-        </button>
-      `).join('');
+      grid.innerHTML = list.map(st => {
+        const coupons = Math.max(0, parseInt(st.coupons, 10) || 0);
+        return `
+          <button type="button" class="student-card" onclick="handleCheckoutStudentClick('${st.id}')">
+            <div style="font-size:17px; font-weight:900; color:var(--text);">${escapeHtml(st.name)}</div>
+            <div style="font-size:15px; font-weight:900; color:var(--success); margin-top:4px;">${st.points}P</div>
+            ${coupons > 0 ? `<div style="margin-top:5px;"><span class="coupon-badge">🎟️ 쿠폰 ${coupons}장</span></div>` : ''}
+          </button>
+        `;
+      }).join('');
     }
 
-    function completeCheckout(studentId) {
+    function handleCheckoutStudentClick(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st || !cart.length) return;
+      const coupons = Math.max(0, parseInt(st.coupons, 10) || 0);
+      if (coupons > 0) {
+        openPaymentMethodModal(studentId);
+      } else {
+        completeCheckout(studentId, 'points');
+      }
+    }
+
+    function openPaymentMethodModal(studentId) {
+      const st = state.students.find(s => s.id === studentId);
+      if (!st || !cart.length) return;
+      pendingPaymentStudentId = studentId;
+
+      const totalCost = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const summary = cart.map(i => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name)).join(', ');
+      const coupons = Math.max(0, parseInt(st.coupons, 10) || 0);
+
+      document.getElementById('payment-student-info').textContent = `${st.grade} ${st.name} · 보유 ${st.points}P / 🎟️ 쿠폰 ${coupons}장`;
+      document.getElementById('payment-snack-info').textContent = `선택 간식: ${summary} (${totalCost}P)`;
+      document.getElementById('payment-coupon-btn').textContent = `🎟️ 쿠폰 사용하기 (무료 · 남은 ${coupons}장 중 1장 사용)`;
+
+      const pointsBtn = document.getElementById('payment-points-btn');
+      if (st.points >= totalCost) {
+        pointsBtn.disabled = false;
+        pointsBtn.textContent = `💰 포인트로 결제하기 (-${totalCost}P)`;
+      } else {
+        pointsBtn.disabled = true;
+        pointsBtn.textContent = `💰 포인트 부족 (보유 ${st.points}P / 필요 ${totalCost}P)`;
+      }
+
+      document.getElementById('payment-method-modal').classList.remove('hidden');
+    }
+
+    function closePaymentMethodModal() {
+      pendingPaymentStudentId = null;
+      const modal = document.getElementById('payment-method-modal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function confirmPaymentMethod(method) {
+      const studentId = pendingPaymentStudentId;
+      closePaymentMethodModal();
+      if (studentId) {
+        completeCheckout(studentId, method);
+      }
+    }
+
+    function completeCheckout(studentId, paymentMethod = 'points') {
       const st = state.students.find(s => s.id === studentId);
       if (!st || !cart.length) return;
 
+      const isCoupon = paymentMethod === 'coupon';
       const totalCost = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
       const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
       const insufficientEl = document.getElementById('insufficient-banner');
 
-      if (st.points < totalCost) {
-        insufficientEl.textContent = `${st.name} 학생의 포인트가 부족합니다 (보유 ${st.points}P / 필요 ${totalCost}P)`;
-        insufficientEl.classList.remove('hidden');
-        return;
+      if (isCoupon) {
+        const curCoupons = Math.max(0, parseInt(st.coupons, 10) || 0);
+        if (curCoupons < 1) {
+          showToast('사용 가능한 쿠폰이 없습니다.');
+          return;
+        }
+        insufficientEl.classList.add('hidden');
+        st.coupons = curCoupons - 1;
+      } else {
+        if (st.points < totalCost) {
+          insufficientEl.textContent = `${st.name} 학생의 포인트가 부족합니다 (보유 ${st.points}P / 필요 ${totalCost}P)`;
+          insufficientEl.classList.remove('hidden');
+          return;
+        }
+        insufficientEl.classList.add('hidden');
+        st.points -= totalCost;
       }
-
-      insufficientEl.classList.add('hidden');
-      st.points -= totalCost;
 
       const now = new Date();
       const summary = cart.map(i => (i.qty > 1 ? `${i.name} ×${i.qty}` : i.name)).join(', ');
@@ -2562,7 +2865,10 @@ ${snackCatalog}
         studentName: st.name,
         grade: st.grade,
         summary: summary,
-        totalPoints: totalCost,
+        totalPoints: isCoupon ? 0 : totalCost,
+        originalPoints: totalCost,
+        paymentMethod: isCoupon ? 'COUPON' : 'POINTS',
+        couponsUsed: isCoupon ? 1 : 0,
         status: 'COMPLETED'
       });
       if (state.transactions.length > MAX_TRANSACTIONS) {
@@ -2572,8 +2878,27 @@ ${snackCatalog}
 
       document.getElementById('complete-student-name').textContent = `${st.name} 님`;
       document.getElementById('complete-item-summary').textContent = `${summary} (${totalQty}개)`;
-      document.getElementById('complete-deducted').textContent = `-${totalCost}P`;
+
+      const deductedEl = document.getElementById('complete-deducted');
+      if (isCoupon) {
+        deductedEl.textContent = '🎟️ 쿠폰 1장';
+        deductedEl.style.color = '#7C3AED';
+      } else {
+        deductedEl.textContent = `-${totalCost}P`;
+        deductedEl.style.color = 'var(--primary)';
+      }
+
       document.getElementById('complete-remaining').textContent = `${st.points}P`;
+      const remainCoupons = Math.max(0, parseInt(st.coupons, 10) || 0);
+      const remainCouponsEl = document.getElementById('complete-remaining-coupons');
+      if (remainCouponsEl) {
+        if (isCoupon || remainCoupons > 0) {
+          remainCouponsEl.innerHTML = `<span class="coupon-badge">🎟️ 남은 쿠폰 ${remainCoupons}장</span>`;
+          remainCouponsEl.classList.remove('hidden');
+        } else {
+          remainCouponsEl.classList.add('hidden');
+        }
+      }
 
       cart = [];
       showScreen('complete');
@@ -2617,10 +2942,13 @@ ${snackCatalog}
       box.innerHTML = state.transactions.map((tx) => {
         const isRefunded = tx.status === 'REFUNDED';
         const isSelected = !isRefunded && selectedHistoryTxId === tx.id;
+        const isCouponTx = tx.paymentMethod === 'COUPON';
         const timeStr = new Date(tx.timestamp).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
         const cardClass = isRefunded
           ? 'card history-card refunded'
           : (isSelected ? 'card history-card selected' : 'card history-card');
+        const amountLabel = isCouponTx ? `🎟️ 쿠폰 ${tx.couponsUsed || 1}장` : `-${tx.totalPoints}P`;
+        const amountColor = isRefunded ? '#94A3B8' : (isCouponTx ? '#7C3AED' : 'var(--primary)');
         return `
           <div class="${cardClass}" ${!isRefunded ? `onclick="toggleHistoryTxSelect('${tx.id}')"` : ''}>
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
@@ -2633,8 +2961,8 @@ ${snackCatalog}
                 <div style="font-size:13px; color:var(--muted); margin-top:3px;">${escapeHtml(tx.summary)}</div>
                 <div style="font-size:11px; color:#94A3B8; margin-top:2px;">${escapeHtml(tx.dateStr || '')} ${timeStr}</div>
               </div>
-              <div style="font-size:16px; font-weight:900; color:${isRefunded ? '#94A3B8' : 'var(--primary)'}; text-decoration:${isRefunded ? 'line-through' : 'none'};">
-                -${tx.totalPoints}P
+              <div style="font-size:15px; font-weight:900; color:${amountColor}; text-decoration:${isRefunded ? 'line-through' : 'none'}; white-space:nowrap;">
+                ${amountLabel}
               </div>
             </div>
             ${isSelected ? `
@@ -2648,19 +2976,29 @@ ${snackCatalog}
     function confirmRefundTx(txId) {
       const tx = state.transactions.find(t => t.id === txId);
       if (!tx || tx.status === 'REFUNDED') return;
+      const isCouponTx = tx.paymentMethod === 'COUPON';
+      const refundQty = tx.couponsUsed || 1;
+      const refundDesc = isCouponTx ? `🎟️ 쿠폰 ${refundQty}장` : `${tx.totalPoints}P`;
+
       openConfirmModal(
         '선택한 결제 취소',
-        `${tx.studentName} (${tx.grade || ''}) · ${tx.summary}\n${tx.totalPoints}P를 환불하시겠습니까?`,
+        `${tx.studentName} (${tx.grade || ''}) · ${tx.summary}\n${refundDesc}을(를) 환불하시겠습니까?`,
         '환불하기',
         'btn-danger',
         () => {
           const st = state.students.find(s => s.id === tx.studentId);
-          if (st) st.points += tx.totalPoints;
+          if (st) {
+            if (isCouponTx) {
+              st.coupons = Math.max(0, parseInt(st.coupons, 10) || 0) + refundQty;
+            } else {
+              st.points += tx.totalPoints;
+            }
+          }
           tx.status = 'REFUNDED';
           selectedHistoryTxId = null;
           saveState();
           renderHistoryView();
-          showToast(`${tx.studentName} 학생에게 ${tx.totalPoints}P가 환불되었습니다.`);
+          showToast(`${tx.studentName} 학생에게 ${refundDesc}이(가) 환불되었습니다.`);
         }
       );
     }
@@ -2692,8 +3030,9 @@ ${snackCatalog}
     }
 
     function closePinModal() {
-      document.getElementById('pin-modal').classList.add('hidden');
-      if (currentScreen !== 'admin' && currentScreen !== 'history') {
+      const modal = document.getElementById('pin-modal');
+      if (modal) modal.classList.add('hidden');
+      if (currentScreen !== 'admin' && currentScreen !== 'history' && currentScreen !== 'check-points') {
         clearAdminIdleTimer();
       }
     }
@@ -2753,7 +3092,7 @@ ${snackCatalog}
         return;
       }
 
-      if (pinBuffer === state.pin) {
+      if (String(pinBuffer) === String(state.pin)) {
         closePinModal();
         navigateAfterPin();
       } else {
@@ -2784,8 +3123,10 @@ ${snackCatalog}
        ========================================================================== */
     function setAdminTab(tab) {
       ['snacks', 'students', 'settings'].forEach(t => {
-        document.getElementById('tab-' + t).classList.toggle('active', t === tab);
-        document.getElementById('admin-panel-' + t).classList.toggle('hidden', t !== tab);
+        const tabBtn = document.getElementById('tab-' + t);
+        const panel = document.getElementById('admin-panel-' + t);
+        if (tabBtn) tabBtn.classList.toggle('active', t === tab);
+        if (panel) panel.classList.toggle('hidden', t !== tab);
       });
     }
 
@@ -2948,33 +3289,39 @@ ${snackCatalog}
         box.innerHTML = `<div class="card" style="text-align:center; color:var(--muted);">등록된 학생이 없습니다.</div>`;
         return;
       }
-      box.innerHTML = list.map(st => `
-        <div class="card" style="margin-bottom:8px;">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <div>
-              <div style="font-size:16px; font-weight:900;">${escapeHtml(st.name)}</div>
-              <div style="font-size:15px; font-weight:900; color:var(--success);">${st.points}P</div>
+      box.innerHTML = list.map(st => {
+        const coupons = Math.max(0, parseInt(st.coupons, 10) || 0);
+        return `
+          <div class="card" style="margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+              <div style="min-width:0;">
+                <div style="font-size:16px; font-weight:900;">${escapeHtml(st.name)}</div>
+                <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin-top:2px;">
+                  <span style="font-size:15px; font-weight:900; color:var(--success);">${st.points}P</span>
+                  ${coupons > 0 ? `<span class="coupon-badge">🎟️ 쿠폰 ${coupons}장</span>` : ''}
+                </div>
+              </div>
+              <div style="display:flex; gap:6px; flex-shrink:0;">
+                <button type="button" class="btn btn-secondary btn-sm" onclick="openStudentModal('${st.id}')">수정</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">삭제</button>
+              </div>
             </div>
-            <div style="display:flex; gap:6px;">
-              <button type="button" class="btn btn-secondary btn-sm" onclick="openStudentModal('${st.id}')">수정</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="deleteStudent('${st.id}')">삭제</button>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+              <button type="button" class="btn btn-sky" style="padding:10px; font-size:13px;" onclick="quickChangePoints('${st.id}', 1)">+1P 적립</button>
+              <button type="button" class="btn btn-yellow" style="padding:10px; font-size:13px;" onclick="openDeductReasonModal('${st.id}')">차감</button>
             </div>
           </div>
-          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
-            <button type="button" class="btn btn-sky" style="padding:10px; font-size:13px;" onclick="quickChangePoints('${st.id}', 1)">+1P 적립</button>
-            <button type="button" class="btn btn-yellow" style="padding:10px; font-size:13px;" onclick="openDeductReasonModal('${st.id}')">차감</button>
-          </div>
-        </div>
-      `).join('');
+        `;
+      }).join('');
     }
 
-    function sortStudentsAlphabetically() {
+    function toggleStudentSort() {
       studentSortOrder = studentSortOrder === 'asc' ? 'desc' : 'asc';
       const dir = studentSortOrder === 'asc' ? 1 : -1;
       state.students.sort((a, b) => a.name.localeCompare(b.name, 'ko') * dir);
       saveState();
       renderAdminStudents();
-      showToast(studentSortOrder === 'asc' ? '전체 학생을 가나다순(ㄱ→ㅎ)으로 정렬했습니다.' : '전체 학생을 가나다역순(ㅎ→ㄱ)으로 정렬했습니다.');
+      showToast(studentSortOrder === 'asc' ? '학생 목록을 가나다순(ㄱ→ㅎ)으로 정렬했습니다.' : '학생 목록을 가나다역순(ㅎ→ㄱ)으로 정렬했습니다.');
     }
 
     function quickChangePoints(studentId, delta) {
@@ -2986,7 +3333,6 @@ ${snackCatalog}
       showToast(`${st.name} 학생 ${delta > 0 ? `+${delta}P` : `${delta}P`} (현재 ${st.points}P)`);
     }
 
-    /* 차감 사유 선택 및 기록 저장 */
     function openDeductReasonModal(studentId) {
       const st = state.students.find(s => s.id === studentId);
       if (!st) return;
@@ -3001,39 +3347,36 @@ ${snackCatalog}
       document.getElementById('deduct-reason-modal').classList.add('hidden');
     }
 
-    function applyDeductReason(reason, deductPts) {
+    function applyDeductReason(reason, amount) {
       const st = state.students.find(s => s.id === deductingStudentId);
       if (!st) {
         closeDeductReasonModal();
         return;
       }
-      const pickedIso = document.getElementById('deduct-date-input').value || toIsoDateString(new Date());
+      const selectedIso = document.getElementById('deduct-date-input').value || toIsoDateString(new Date());
       const now = new Date();
-      st.points = Math.max(0, st.points - deductPts);
+      st.points = Math.max(0, st.points - amount);
+
       if (!Array.isArray(state.deductionLogs)) state.deductionLogs = [];
       state.deductionLogs.unshift({
-        id: 'log_' + Date.now(),
+        id: 'dl_' + now.getTime(),
         timestamp: now.getTime(),
-        isoDate: pickedIso,
-        dateStr: isoToShortDate(pickedIso),
+        isoDate: selectedIso,
+        dateStr: isoToShortDate(selectedIso),
         studentId: st.id,
         studentName: st.name,
         grade: st.grade,
         reason: reason,
-        points: deductPts
+        points: amount
       });
       saveState();
       closeDeductReasonModal();
       renderAdminStudents();
-      showToast(`${st.name} 학생 [${reason}] -${deductPts}P 차감 (현재 ${st.points}P)`);
+      showToast(`${st.name} · ${reason} (-${amount}P) 처리됨 (현재 ${st.points}P)`);
     }
 
-    /* 학생 관리 모달 (차감 기록 학년별 필터 & 날짜/학생 정렬) */
     function openStudentManageModal() {
-      deductionLogSort = 'date-desc';
-      deductionLogGrade = 'ALL';
-      updateLogGradeFilterUI();
-      updateLogSortButtons();
+      renderDeductionLogGradeGrid();
       renderDeductionLogs();
       document.getElementById('student-manage-modal').classList.remove('hidden');
     }
@@ -3044,105 +3387,83 @@ ${snackCatalog}
 
     function setDeductionLogGrade(grade) {
       deductionLogGrade = grade;
-      updateLogGradeFilterUI();
+      renderDeductionLogGradeGrid();
       renderDeductionLogs();
     }
 
-    function updateLogGradeFilterUI() {
+    function setDeductionLogSort(sortMode) {
+      deductionLogSort = sortMode;
+      renderDeductionLogs();
+    }
+
+    function renderDeductionLogGradeGrid() {
       const allBtn = document.getElementById('log-grade-all-btn');
       if (allBtn) allBtn.classList.toggle('active', deductionLogGrade === 'ALL');
 
       const grid = document.getElementById('log-grade-grid');
-      if (grid) {
-        grid.innerHTML = GRADES.map(g => `
-          <button type="button" class="log-grade-btn ${deductionLogGrade === g ? 'active' : ''}" onclick="setDeductionLogGrade('${g}')">${g}</button>
-        `).join('');
-      }
-    }
-
-    function setDeductionLogSort(order) {
-      deductionLogSort = order;
-      updateLogSortButtons();
-      renderDeductionLogs();
-    }
-
-    function updateLogSortButtons() {
-      const descBtn = document.getElementById('log-sort-date-desc-btn');
-      const ascBtn = document.getElementById('log-sort-date-asc-btn');
-      const nameBtn = document.getElementById('log-sort-name-asc-btn');
-      if (descBtn) descBtn.classList.toggle('active', deductionLogSort === 'date-desc');
-      if (ascBtn) ascBtn.classList.toggle('active', deductionLogSort === 'date-asc');
-      if (nameBtn) nameBtn.classList.toggle('active', deductionLogSort === 'name-asc');
+      if (!grid) return;
+      grid.innerHTML = GRADES.map(g => `
+        <button type="button" class="log-grade-btn ${deductionLogGrade === g ? 'active' : ''}" onclick="setDeductionLogGrade('${g}')">${g}</button>
+      `).join('');
     }
 
     function renderDeductionLogs() {
       const listEl = document.getElementById('student-manage-list');
       const countEl = document.getElementById('student-manage-count');
       const allLogs = Array.isArray(state.deductionLogs) ? [...state.deductionLogs] : [];
-      const logs = deductionLogGrade === 'ALL'
+      const filtered = deductionLogGrade === 'ALL'
         ? allLogs
-        : allLogs.filter(log => log.grade === deductionLogGrade);
+        : allLogs.filter(l => l.grade === deductionLogGrade);
 
-      if (countEl) {
-        const scopeLabel = deductionLogGrade === 'ALL' ? '전체 학년' : deductionLogGrade;
-        countEl.textContent = `${scopeLabel} · 총 ${logs.length}건`;
-      }
+      ['date-desc', 'date-asc', 'name-asc'].forEach(mode => {
+        const btn = document.getElementById(`log-sort-${mode}-btn`);
+        if (btn) btn.classList.toggle('active', deductionLogSort === mode);
+      });
 
-      if (!logs.length) {
-        const emptyMsg = deductionLogGrade === 'ALL'
-          ? '기록된 차감 내역이 없습니다.'
-          : `${deductionLogGrade} 학생의 차감 내역이 없습니다.`;
-        listEl.innerHTML = `<div style="text-align:center; color:var(--muted); padding:36px 12px; font-size:13.5px;">${emptyMsg}</div>`;
+      filtered.sort((a, b) => {
+        const dateA = getLogIsoDate(a);
+        const dateB = getLogIsoDate(b);
+        if (deductionLogSort === 'date-desc') {
+          if (dateA !== dateB) return dateB.localeCompare(dateA);
+          return (b.timestamp || 0) - (a.timestamp || 0);
+        }
+        if (deductionLogSort === 'date-asc') {
+          if (dateA !== dateB) return dateA.localeCompare(dateB);
+          return (a.timestamp || 0) - (b.timestamp || 0);
+        }
+        // 학년별 가나다순
+        const gA = GRADES.indexOf(a.grade);
+        const gB = GRADES.indexOf(b.grade);
+        if (gA !== gB) return (gA === -1 ? 99 : gA) - (gB === -1 ? 99 : gB);
+        const nameCmp = String(a.studentName || '').localeCompare(String(b.studentName || ''), 'ko');
+        if (nameCmp !== 0) return nameCmp;
+        return dateB.localeCompare(dateA);
+      });
+
+      const gradeLabel = deductionLogGrade === 'ALL' ? '전체' : deductionLogGrade;
+      if (countEl) countEl.textContent = `${gradeLabel} · 총 ${filtered.length}건`;
+
+      if (!filtered.length) {
+        listEl.innerHTML = `<div style="text-align:center; color:var(--muted); font-size:13px; padding:32px 10px;">기록된 차감 내역이 없습니다.</div>`;
         return;
       }
 
-      logs.sort((a, b) => {
-        const isoA = getLogIsoDate(a);
-        const isoB = getLogIsoDate(b);
-        if (deductionLogSort === 'name-asc') {
-          const gradeIdxA = GRADES.indexOf(a.grade || '');
-          const gradeIdxB = GRADES.indexOf(b.grade || '');
-          const rankA = gradeIdxA === -1 ? 999 : gradeIdxA;
-          const rankB = gradeIdxB === -1 ? 999 : gradeIdxB;
-          if (rankA !== rankB) return rankA - rankB;
-
-          const nameCmp = (a.studentName || '').localeCompare(b.studentName || '', 'ko');
-          if (nameCmp !== 0) return nameCmp;
-
-          if (isoA !== isoB) return isoB.localeCompare(isoA);
-          return (b.timestamp || 0) - (a.timestamp || 0);
-        }
-        if (isoA !== isoB) {
-          return deductionLogSort === 'date-desc'
-            ? isoB.localeCompare(isoA)
-            : isoA.localeCompare(isoB);
-        }
-        return deductionLogSort === 'date-desc'
-          ? (b.timestamp || 0) - (a.timestamp || 0)
-          : (a.timestamp || 0) - (b.timestamp || 0);
-      });
-
-      listEl.innerHTML = logs.map(log => {
-        const displayDate = isoToShortDate(getLogIsoDate(log));
-        return `
-          <div class="log-item">
-            <div style="min-width:0;">
-              <span class="log-date-tag">${escapeHtml(displayDate)}</span>
-              <div style="font-size:14.5px; font-weight:800; color:var(--text);">
-                ${escapeHtml(log.studentName)}
-                <span style="font-size:12px; font-weight:700; color:var(--muted);">(${escapeHtml(log.grade || '')})</span>
-              </div>
-              <div style="font-size:13px; font-weight:700; color:${log.points >= 3 ? 'var(--error)' : 'var(--warning)'}; margin-top:2px;">
-                사유: ${escapeHtml(log.reason)} (-${log.points}P)
-              </div>
+      listEl.innerHTML = filtered.map(log => `
+        <div class="log-item">
+          <div style="min-width:0; flex:1;">
+            <span class="log-date-tag">${escapeHtml(log.dateStr || isoToShortDate(getLogIsoDate(log)))}</span>
+            <div style="font-size:14px; font-weight:800; color:var(--text);">
+              ${escapeHtml(log.grade || '')} ${escapeHtml(log.studentName || '')}
+              <span style="color:var(--error); margin-left:4px;">-${log.points}P</span>
             </div>
-            <div style="display:flex; gap:5px; flex-shrink:0;">
-              <button type="button" class="btn btn-secondary btn-sm" style="padding:6px 9px; font-size:12px;" onclick="openEditLogDateModal('${log.id}')">날짜 수정</button>
-              <button type="button" class="btn btn-danger btn-sm" style="padding:6px 9px; font-size:12px;" onclick="deleteDeductionLog('${log.id}')">삭제</button>
-            </div>
+            <div style="font-size:12px; color:var(--muted); margin-top:2px;">사유: ${escapeHtml(log.reason || '')}</div>
           </div>
-        `;
-      }).join('');
+          <div style="display:flex; gap:4px; flex-shrink:0;">
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:6px 8px; font-size:11.5px;" onclick="openEditLogDateModal('${log.id}')">날짜</button>
+            <button type="button" class="btn btn-danger btn-sm" style="padding:6px 8px; font-size:11.5px;" onclick="deleteDeductionLog('${log.id}')">삭제</button>
+          </div>
+        </div>
+      `).join('');
     }
 
     function openEditLogDateModal(logId) {
@@ -3247,7 +3568,7 @@ ${snackCatalog}
       }
       openConfirmModal(
         '전 학생 포인트 및 내역 초기화',
-        `전체 학생 ${state.students.length}명의 보유 포인트를 모두 0P로 초기화하고,\n학생 관리 차감 기록(${logCount}건)과 최근 거래 내역(${txCount}건)도 함께 삭제합니다.\n\n초기화하시겠습니까?`,
+        `전체 학생 ${state.students.length}명의 보유 포인트를 모두 0P로 초기화하고,\n학생 관리 차감 기록(${logCount}건)과 최근 거래 내역(${txCount}건)도 함께 삭제합니다.\n\n※ 학생별 보유 쿠폰은 초기화되지 않고 그대로 유지됩니다.\n\n초기화하시겠습니까?`,
         '초기화 실행',
         'btn-muted-red',
         () => {
@@ -3258,7 +3579,7 @@ ${snackCatalog}
           state.transactions = [];
           saveState();
           renderAdminStudents();
-          showToast(`전 학생 0P, 차감 기록(${logCount}건) 및 거래 내역(${txCount}건)이 초기화되었습니다.`);
+          showToast(`전 학생 0P, 차감 기록(${logCount}건) 및 거래 내역(${txCount}건)이 초기화되었습니다. (쿠폰 유지)`);
         }
       );
     }
@@ -3294,8 +3615,9 @@ ${snackCatalog}
       sel.innerHTML = GRADES.map(g => `<option value="${g}">${g}</option>`).join('');
       sel.value = existing ? existing.grade : adminGrade;
 
-      // 신규 학생 추가 시 기본 포인트 0P
+      // 신규 학생 추가 시 기본 포인트 0P, 기본 쿠폰 0장
       document.getElementById('student-points-input').value = existing ? existing.points : 0;
+      document.getElementById('student-coupons-input').value = existing ? Math.max(0, parseInt(existing.coupons, 10) || 0) : 0;
       document.getElementById('student-modal').classList.remove('hidden');
     }
 
@@ -3307,6 +3629,7 @@ ${snackCatalog}
       const name = document.getElementById('student-name-input').value.trim();
       const grade = document.getElementById('student-grade-select').value;
       const points = Math.max(0, parseInt(document.getElementById('student-points-input').value, 10) || 0);
+      const coupons = Math.max(0, parseInt(document.getElementById('student-coupons-input').value, 10) || 0);
       if (!name) {
         showToast('학생 이름을 입력하세요.');
         return;
@@ -3317,9 +3640,10 @@ ${snackCatalog}
           st.name = name;
           st.grade = grade;
           st.points = points;
+          st.coupons = coupons;
         }
       } else {
-        state.students.push({ id: 'st_' + Date.now(), name, grade, points });
+        state.students.push({ id: 'st_' + Date.now(), name, grade, points, coupons });
         if (studentSortOrder === 'asc' || studentSortOrder === 'desc') {
           const dir = studentSortOrder === 'asc' ? 1 : -1;
           state.students.sort((a, b) => a.name.localeCompare(b.name, 'ko') * dir);
@@ -3386,12 +3710,13 @@ ${snackCatalog}
       const prevKey = getApiKey();
       const prevPref = getModelPref();
 
-      localStorage.setItem(API_KEY_STORAGE, key);
-      localStorage.setItem(MODEL_PREF_STORAGE, pref);
+      safeStorageSet(API_KEY_STORAGE, key);
+      safeStorageSet(MODEL_PREF_STORAGE, pref);
       if (key !== prevKey || pref !== prevPref) {
-        localStorage.removeItem(VERIFIED_MODEL_STORAGE);
+        safeStorageRemove(VERIFIED_MODEL_STORAGE);
       }
       updateApiBanner();
+      scheduleCloudPush();
       showToast('API 설정이 저장되었습니다.');
     }
 
@@ -3467,11 +3792,13 @@ ${snackCatalog}
 
     function buildBackupPayload() {
       return JSON.stringify({
-        version: 2,
+        version: 3,
         exportedAt: new Date().toISOString(),
         data: state,
         apiKey: getApiKey(),
-        modelPref: getModelPref()
+        modelPref: getModelPref(),
+        cloudStoreCode: getStoredStoreCode(),
+        cloudConfig: safeStorageGet(CLOUD_CONFIG_STORAGE) || ''
       });
     }
 
@@ -3486,22 +3813,29 @@ ${snackCatalog}
       state = {
         pin: targetData.pin !== undefined ? targetData.pin : state.pin,
         snacks: targetData.snacks,
-        students: targetData.students,
+        students: targetData.students.map(normalizeStudent),
         transactions: restoredTransactions,
         deductionLogs: Array.isArray(targetData.deductionLogs) ? targetData.deductionLogs : []
       };
       saveState();
 
       if (typeof parsed.apiKey === 'string' && parsed.apiKey.trim()) {
-        localStorage.setItem(API_KEY_STORAGE, parsed.apiKey.trim());
+        safeStorageSet(API_KEY_STORAGE, parsed.apiKey.trim());
         const apiInput = document.getElementById('api-key-input');
         if (apiInput) apiInput.value = parsed.apiKey.trim();
       }
       if (typeof parsed.modelPref === 'string' && parsed.modelPref.trim()) {
-        localStorage.setItem(MODEL_PREF_STORAGE, parsed.modelPref.trim());
+        safeStorageSet(MODEL_PREF_STORAGE, parsed.modelPref.trim());
         const modelSel = document.getElementById('model-pref-select');
         if (modelSel) modelSel.value = parsed.modelPref.trim();
       }
+      if (typeof parsed.cloudStoreCode === 'string' && parsed.cloudStoreCode.trim()) {
+        safeStorageSet(CLOUD_STORE_CODE_STORAGE, sanitizeStoreCode(parsed.cloudStoreCode));
+      }
+      if (typeof parsed.cloudConfig === 'string' && parsed.cloudConfig.trim()) {
+        safeStorageSet(CLOUD_CONFIG_STORAGE, parsed.cloudConfig.trim());
+      }
+      syncCloudSettingsInputs();
       updateApiBanner();
       renderAdminSnacks();
       renderAdminStudents();
@@ -3601,14 +3935,559 @@ ${snackCatalog}
     }
 
     /* ==========================================================================
+       클라우드 원격 실시간 동기화 및 원격 제어 엔진
+       ========================================================================== */
+    let cloudSdk = null;
+    let cloudApp = null;
+    let cloudAuth = null;
+    let cloudDb = null;
+    let cloudUser = null;
+    let cloudUnsubscribe = null;
+    let cloudConnected = false;
+    let cloudConnecting = false;
+    let cloudAppSeq = 0;
+    let cloudPushTimer = null;
+    let lastRemoteUpdatedAt = 0;
+    let lastHandledCmdId = null;
+    let cloudBootInitialized = false;
+    let cloudStatusMessage = '⚪ 로컬 모드 (연결 전)';
+    let cloudStatusType = 'offline'; // 'offline' | 'online' | 'error'
+
+    function hasBuiltInCloudEnv() {
+      return typeof __firebase_config !== 'undefined' && !!__firebase_config;
+    }
+
+    function getCloudAppId() {
+      return typeof __app_id !== 'undefined' && __app_id ? String(__app_id) : 'bpm-market-default';
+    }
+
+    function sanitizeStoreCode(raw) {
+      const cleaned = String(raw || '').trim().replace(/[^a-zA-Z0-9가-힣_-]/g, '');
+      return cleaned || 'bpm-main';
+    }
+
+    function getStoredStoreCode() {
+      return sanitizeStoreCode(safeStorageGet(CLOUD_STORE_CODE_STORAGE) || 'bpm-main');
+    }
+
+    // JSON 문자열뿐 아니라 콘솔에서 복사한 JS 객체 형태({ apiKey: "..." })도 안전하게 파싱
+    function parseCloudConfigInput(raw) {
+      if (!raw || typeof raw !== 'string') return null;
+      const start = raw.indexOf('{');
+      const end = raw.lastIndexOf('}');
+      if (start === -1 || end === -1 || end <= start) return null;
+      const slice = raw.slice(start, end + 1);
+
+      try {
+        const direct = JSON.parse(slice);
+        if (direct && direct.apiKey && direct.projectId) return direct;
+      } catch (_) {}
+
+      try {
+        const normalized = slice
+          .replace(/\/\/[^\n]*/g, '')
+          .replace(/'([^'\\]*(\\.[^'\\]*)*)'/g, '"$1"')
+          .replace(/(^|[{,\s])([A-Za-z0-9_]+)\s*:/g, '$1"$2":')
+          .replace(/,\s*}/g, '}');
+        const parsed = JSON.parse(normalized);
+        if (parsed && parsed.apiKey && parsed.projectId) return parsed;
+      } catch (_) {}
+      return null;
+    }
+
+    function resolveCloudConfig() {
+      const customRaw = (safeStorageGet(CLOUD_CONFIG_STORAGE) || '').trim();
+      if (customRaw) {
+        const parsedCustom = parseCloudConfigInput(customRaw);
+        if (parsedCustom) {
+          return { config: parsedCustom, isBuiltIn: false };
+        }
+      }
+      if (hasBuiltInCloudEnv()) {
+        try {
+          const builtIn = typeof __firebase_config === 'string' ? JSON.parse(__firebase_config) : __firebase_config;
+          if (builtIn && builtIn.apiKey && builtIn.projectId) {
+            return { config: builtIn, isBuiltIn: true };
+          }
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    function syncCloudSettingsInputs() {
+      const codeInput = document.getElementById('cloud-store-code-input');
+      const cfgInput = document.getElementById('cloud-config-input');
+      if (codeInput) codeInput.value = getStoredStoreCode();
+      if (cfgInput) cfgInput.value = safeStorageGet(CLOUD_CONFIG_STORAGE) || '';
+    }
+
+    function updateCloudStatusUI() {
+      const dot = document.getElementById('header-sync-dot');
+      const statusBox = document.getElementById('cloud-status-box');
+      const envBadge = document.getElementById('cloud-env-badge');
+      const remotePanel = document.getElementById('cloud-remote-panel');
+      const connectBtn = document.getElementById('cloud-connect-btn');
+
+      if (dot) {
+        dot.className = 'sync-dot' + (cloudStatusType === 'online' ? ' online' : (cloudStatusType === 'error' ? ' error' : ''));
+        dot.title = cloudStatusMessage;
+      }
+      if (statusBox) {
+        statusBox.className = 'cloud-status-box' + (cloudStatusType === 'online' ? ' online' : (cloudStatusType === 'error' ? ' error' : ''));
+        statusBox.textContent = cloudStatusMessage;
+      }
+      if (envBadge) {
+        if (cloudConnected) {
+          envBadge.textContent = '실시간 연결됨';
+          envBadge.style.background = '#DCFCE7';
+          envBadge.style.color = '#166534';
+        } else if (cloudConnecting) {
+          envBadge.textContent = '연결 중...';
+          envBadge.style.background = '#DBEAFE';
+          envBadge.style.color = '#1E40AF';
+        } else {
+          envBadge.textContent = '미연결';
+          envBadge.style.background = '#F1F5F9';
+          envBadge.style.color = '#64748B';
+        }
+      }
+      if (remotePanel) {
+        remotePanel.classList.toggle('hidden', !cloudConnected);
+      }
+      if (connectBtn) {
+        connectBtn.disabled = cloudConnecting;
+        connectBtn.textContent = cloudConnecting ? '연결 중...' : (cloudConnected ? '🔄 재연결' : '🔗 실시간 연결');
+      }
+    }
+
+    function getStoreDocRef() {
+      if (!cloudSdk || !cloudDb || !cloudUser) return null;
+      const appId = getCloudAppId();
+      const storeCode = getStoredStoreCode();
+      return cloudSdk.doc(cloudDb, 'artifacts', appId, 'public', 'data', 'bpm_market_stores', storeCode);
+    }
+
+    function connectCloudSyncFromUI() {
+      const codeInput = document.getElementById('cloud-store-code-input');
+      const cfgInput = document.getElementById('cloud-config-input');
+      const storeCode = sanitizeStoreCode(codeInput ? codeInput.value : 'bpm-main');
+      const cfgText = cfgInput ? cfgInput.value.trim() : '';
+
+      safeStorageSet(CLOUD_STORE_CODE_STORAGE, storeCode);
+      if (codeInput) codeInput.value = storeCode;
+
+      if (cfgText) {
+        if (!parseCloudConfigInput(cfgText)) {
+          cloudStatusType = 'error';
+          cloudStatusMessage = '❌ 연결 설정 형식이 올바르지 않습니다. apiKey와 projectId가 포함된 JSON을 붙여넣어 주세요.';
+          updateCloudStatusUI();
+          showToast('연결 설정 형식을 확인해 주세요.');
+          return;
+        }
+        safeStorageSet(CLOUD_CONFIG_STORAGE, cfgText);
+      } else {
+        safeStorageRemove(CLOUD_CONFIG_STORAGE);
+      }
+
+      safeStorageSet(CLOUD_ENABLED_STORAGE, '1');
+      connectCloudSync(false);
+    }
+
+    async function disconnectCloudSync(userInitiated = false) {
+      if (cloudPushTimer) {
+        clearTimeout(cloudPushTimer);
+        cloudPushTimer = null;
+      }
+      if (cloudUnsubscribe) {
+        try { cloudUnsubscribe(); } catch (_) {}
+        cloudUnsubscribe = null;
+      }
+      const prevApp = cloudApp;
+      cloudApp = null;
+      cloudAuth = null;
+      cloudDb = null;
+      cloudUser = null;
+      cloudConnected = false;
+      cloudConnecting = false;
+      lastHandledCmdId = null;
+
+      if (prevApp && cloudSdk && typeof cloudSdk.deleteApp === 'function') {
+        cloudSdk.deleteApp(prevApp).catch(() => {});
+      }
+
+      if (userInitiated) {
+        safeStorageSet(CLOUD_ENABLED_STORAGE, '0');
+        cloudStatusType = 'offline';
+        cloudStatusMessage = '⚪ 원격 동기화 연결이 해제되었습니다. (로컬 저장 모드)';
+        updateCloudStatusUI();
+        showToast('원격 동기화가 해제되었습니다.');
+      }
+    }
+
+    async function connectCloudSync(isAuto = false) {
+      if (!cloudSdk) {
+        if (!isAuto) {
+          cloudStatusType = 'error';
+          cloudStatusMessage = '❌ 클라우드 모듈을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';
+          updateCloudStatusUI();
+          showToast('인터넷 연결을 확인해 주세요.');
+        }
+        return;
+      }
+
+      const resolved = resolveCloudConfig();
+      if (!resolved) {
+        if (!isAuto) {
+          cloudStatusType = 'error';
+          cloudStatusMessage = '❌ 외부 기기 연동용 클라우드 연결 설정(JSON)을 입력해 주세요.';
+          updateCloudStatusUI();
+          showToast('클라우드 연결 설정을 먼저 입력해 주세요.');
+        }
+        return;
+      }
+
+      await disconnectCloudSync(false);
+      cloudConnecting = true;
+      cloudStatusType = 'offline';
+      cloudStatusMessage = '⏳ 클라우드 서버에 연결하는 중...';
+      updateCloudStatusUI();
+
+      try {
+        const appName = 'bpm-cloud-' + (++cloudAppSeq);
+        cloudApp = cloudSdk.initializeApp(resolved.config, appName);
+        cloudAuth = cloudSdk.getAuth(cloudApp);
+        cloudDb = cloudSdk.getFirestore(cloudApp);
+
+        // 규칙 3: 쿼리·구독 전 인증을 반드시 먼저 완료
+        if (resolved.isBuiltIn && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await cloudSdk.signInWithCustomToken(cloudAuth, __initial_auth_token);
+        } else {
+          await cloudSdk.signInAnonymously(cloudAuth);
+        }
+
+        cloudUser = cloudAuth.currentUser;
+        if (!cloudUser) {
+          throw new Error('인증 정보를 확인할 수 없습니다.');
+        }
+
+        const docRef = getStoreDocRef();
+        if (!docRef) throw new Error('문서 경로를 생성할 수 없습니다.');
+
+        let isFirstSnapshot = true;
+        cloudUnsubscribe = cloudSdk.onSnapshot(
+          docRef,
+          (snap) => {
+            cloudConnected = true;
+            cloudConnecting = false;
+            const storeCode = getStoredStoreCode();
+            const nowTime = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            cloudStatusType = 'online';
+            cloudStatusMessage = `🟢 실시간 동기화 연결됨 (매장 코드: ${storeCode} · ${nowTime})`;
+            updateCloudStatusUI();
+
+            if (!snap.exists()) {
+              // 클라우드가 비어 있으면 현재 기기의 로컬 데이터를 최초 업로드
+              isFirstSnapshot = false;
+              pushStateToCloud(true);
+              return;
+            }
+
+            const remote = snap.data();
+            applyRemoteSnapshot(remote, isFirstSnapshot);
+            isFirstSnapshot = false;
+          },
+          (err) => {
+            cloudConnected = false;
+            cloudConnecting = false;
+            cloudStatusType = 'error';
+            cloudStatusMessage = `❌ 동기화 오류: ${err?.message || '권한 또는 네트워크를 확인해 주세요.'}`;
+            updateCloudStatusUI();
+          }
+        );
+
+        if (!isAuto) {
+          showToast('실시간 클라우드 동기화가 연결되었습니다!');
+        }
+      } catch (err) {
+        cloudConnected = false;
+        cloudConnecting = false;
+        cloudStatusType = 'error';
+        cloudStatusMessage = `❌ 연결 실패: ${err?.message || '설정과 네트워크를 확인해 주세요.'}`;
+        updateCloudStatusUI();
+        if (!isAuto) {
+          showToast('클라우드 연결에 실패했습니다.');
+        }
+      }
+    }
+
+    function scheduleCloudPush() {
+      if (!cloudConnected || !cloudUser || !cloudDb) return;
+      if (cloudPushTimer) clearTimeout(cloudPushTimer);
+      const dot = document.getElementById('header-sync-dot');
+      if (dot) dot.className = 'sync-dot syncing';
+      cloudPushTimer = setTimeout(() => {
+        cloudPushTimer = null;
+        pushStateToCloud(false);
+      }, 260);
+    }
+
+    async function pushStateToCloud(force = false) {
+      if (!cloudSdk || !cloudDb || !cloudUser) return;
+      const docRef = getStoreDocRef();
+      if (!docRef) return;
+
+      const now = Date.now();
+      lastRemoteUpdatedAt = now;
+      const payload = {
+        version: 3,
+        updatedAt: now,
+        updatedBy: getDeviceId(),
+        stateJson: JSON.stringify(state),
+        apiKey: getApiKey(),
+        modelPref: getModelPref()
+      };
+
+      try {
+        await cloudSdk.setDoc(docRef, payload, { merge: true });
+        const storeCode = getStoredStoreCode();
+        const nowTime = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        cloudStatusType = 'online';
+        cloudStatusMessage = `🟢 실시간 동기화 완료 (매장 코드: ${storeCode} · ${nowTime})`;
+        updateCloudStatusUI();
+        if (force) {
+          showToast('클라우드에 최신 데이터를 저장했습니다.');
+        }
+      } catch (err) {
+        cloudStatusType = 'error';
+        cloudStatusMessage = `❌ 클라우드 저장 실패: ${err?.message || '네트워크 오류'}`;
+        updateCloudStatusUI();
+      }
+    }
+
+    function forceUploadStateToCloud() {
+      if (!cloudConnected || !cloudUser) {
+        showToast('먼저 실시간 동기화를 연결해 주세요.');
+        return;
+      }
+      openConfirmModal(
+        '내 데이터로 클라우드 덮어쓰기',
+        '현재 이 기기의 간식·학생·포인트·쿠폰·거래 내역으로 클라우드와 연결된 다른 기기들을 덮어쓰시겠습니까?',
+        '올리기 실행',
+        'btn-primary',
+        () => {
+          pushStateToCloud(true);
+        }
+      );
+    }
+
+    async function forceDownloadStateFromCloud() {
+      if (!cloudSdk || !cloudDb || !cloudUser) {
+        showToast('먼저 실시간 동기화를 연결해 주세요.');
+        return;
+      }
+      const docRef = getStoreDocRef();
+      if (!docRef) return;
+      try {
+        const snap = await cloudSdk.getDoc(docRef);
+        if (!snap.exists()) {
+          showToast('클라우드에 저장된 데이터가 아직 없습니다.');
+          return;
+        }
+        lastRemoteUpdatedAt = 0;
+        applyRemoteSnapshot(snap.data(), true, true);
+        showToast('클라우드 최신 데이터를 불러왔습니다.');
+      } catch (err) {
+        showToast('클라우드 불러오기에 실패했습니다.');
+      }
+    }
+
+    async function sendRemoteCommand(action) {
+      if (!cloudSdk || !cloudDb || !cloudUser) {
+        showToast('먼저 실시간 동기화를 연결해 주세요.');
+        return;
+      }
+      const docRef = getStoreDocRef();
+      if (!docRef) return;
+
+      const cmdId = 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      lastHandledCmdId = cmdId;
+      try {
+        await cloudSdk.setDoc(docRef, {
+          remoteCmd: {
+            id: cmdId,
+            action: action,
+            from: getDeviceId(),
+            at: Date.now()
+          }
+        }, { merge: true });
+
+        if (action === 'reset-camera') {
+          showToast('📡 키오스크에 [카메라 재시작] 명령을 보냈습니다.');
+        } else if (action === 'go-scan') {
+          showToast('📡 키오스크에 [초기화면 복귀] 명령을 보냈습니다.');
+        }
+      } catch (err) {
+        showToast('원격 명령 전송에 실패했습니다.');
+      }
+    }
+
+    function applyRemoteSnapshot(remote, isInitial = false, forceApply = false) {
+      if (!remote || typeof remote !== 'object') return;
+      const myDeviceId = getDeviceId();
+
+      // 1) 원격 제어 명령 처리 (최초 접속 시 과거 명령은 무시)
+      if (remote.remoteCmd && remote.remoteCmd.id) {
+        if (isInitial && !lastHandledCmdId) {
+          lastHandledCmdId = remote.remoteCmd.id;
+        } else if (remote.remoteCmd.id !== lastHandledCmdId) {
+          lastHandledCmdId = remote.remoteCmd.id;
+          const isRecent = !remote.remoteCmd.at || (Date.now() - remote.remoteCmd.at < 60000);
+          if (remote.remoteCmd.from !== myDeviceId && isRecent) {
+            handleIncomingRemoteCommand(remote.remoteCmd.action);
+          }
+        }
+      }
+
+      // 2) 내가 방금 보낸 업데이트 에코는 중복 적용하지 않음
+      const remoteUpdatedAt = Number(remote.updatedAt) || 0;
+      if (!forceApply) {
+        if (remote.updatedBy === myDeviceId && !isInitial) return;
+        if (remoteUpdatedAt > 0 && remoteUpdatedAt <= lastRemoteUpdatedAt) return;
+      }
+
+      if (typeof remote.stateJson === 'string' && remote.stateJson.trim()) {
+        try {
+          const parsed = JSON.parse(remote.stateJson);
+          if (parsed && Array.isArray(parsed.snacks) && Array.isArray(parsed.students)) {
+            state = {
+              pin: parsed.pin !== undefined ? parsed.pin : state.pin,
+              snacks: parsed.snacks,
+              students: parsed.students.map(normalizeStudent),
+              transactions: Array.isArray(parsed.transactions) ? parsed.transactions.slice(0, MAX_TRANSACTIONS) : [],
+              deductionLogs: Array.isArray(parsed.deductionLogs) ? parsed.deductionLogs : []
+            };
+            lastRemoteUpdatedAt = remoteUpdatedAt || Date.now();
+            saveState(true); // 로컬 저장만 수행 (재전송 방지)
+
+            // 노트북에서 입력한 Gemini API 키도 자동 동기화
+            if (typeof remote.apiKey === 'string' && remote.apiKey.trim()) {
+              safeStorageSet(API_KEY_STORAGE, remote.apiKey.trim());
+              const apiInput = document.getElementById('api-key-input');
+              if (apiInput && document.activeElement !== apiInput) {
+                apiInput.value = remote.apiKey.trim();
+              }
+            }
+            if (typeof remote.modelPref === 'string' && remote.modelPref.trim()) {
+              safeStorageSet(MODEL_PREF_STORAGE, remote.modelPref.trim());
+              const modelSel = document.getElementById('model-pref-select');
+              if (modelSel && document.activeElement !== modelSel) {
+                modelSel.value = remote.modelPref.trim();
+              }
+            }
+
+            refreshVisibleViewsAfterSync();
+            if (!isInitial && !forceApply) {
+              showToast('☁️ 원격 변경사항이 실시간 반영되었습니다.');
+            }
+          }
+        } catch (_) {}
+      }
+    }
+
+    function handleIncomingRemoteCommand(action) {
+      if (action === 'reset-camera') {
+        if (currentScreen !== 'scan') {
+          showScreen('scan');
+        }
+        resetCamera();
+        showToast('📡 원격 요청으로 카메라를 재시작했습니다.');
+      } else if (action === 'go-scan') {
+        clearInterval(completeTimer);
+        closeSnackModal();
+        closeStudentModal();
+        closePaymentMethodModal();
+        closeConfirmModal();
+        closeDeductReasonModal();
+        closeStudentManageModal();
+        closeEditLogDateModal();
+        closePinModal();
+        cart = [];
+        showScreen('scan');
+        showToast('📡 원격 요청으로 초기 화면으로 돌아왔습니다.');
+      }
+    }
+
+    function refreshVisibleViewsAfterSync() {
+      updateApiBanner();
+      if (currentScreen === 'admin') {
+        renderAdminSnacks();
+        renderAdminStudents();
+        const manageModal = document.getElementById('student-manage-modal');
+        if (manageModal && !manageModal.classList.contains('hidden')) {
+          renderDeductionLogs();
+        }
+      } else if (currentScreen === 'check-points') {
+        renderReadonlyStudents();
+      } else if (currentScreen === 'select-student') {
+        renderCheckoutStudents();
+      } else if (currentScreen === 'history') {
+        renderHistoryView();
+      }
+    }
+
+    window.onCloudSdkLoaded = function (sdk) {
+      if (!sdk || cloudBootInitialized) return;
+      cloudSdk = sdk;
+      cloudBootInitialized = true;
+
+      // 내장 클라우드 환경이거나 사용자가 기존에 연결을 켜둔 경우 자동 연결
+      const enabledPref = safeStorageGet(CLOUD_ENABLED_STORAGE);
+      const shouldAutoConnect = enabledPref === '1' || (enabledPref !== '0' && hasBuiltInCloudEnv());
+      if (shouldAutoConnect) {
+        connectCloudSync(true);
+      } else {
+        updateCloudStatusUI();
+      }
+    };
+
+    /* ==========================================================================
        초기 부팅
        ========================================================================== */
     window.addEventListener('DOMContentLoaded', () => {
       updateApiBanner();
       setupAlertBannerSwipe();
       setupAdminIdleWatcher();
+      syncCloudSettingsInputs();
+      updateCloudStatusUI();
       startCamera();
+      if (window.__CLOUD_SDK__) {
+        window.onCloudSdkLoaded(window.__CLOUD_SDK__);
+      }
     });
+  </script>
+
+  <!-- 실시간 클라우드 동기화 모듈 로더 (오프라인 시에도 앱 본체는 정상 작동) -->
+  <script type="module">
+    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const sdk = {
+      initializeApp,
+      deleteApp,
+      getAuth,
+      signInAnonymously,
+      signInWithCustomToken,
+      getFirestore,
+      doc,
+      getDoc,
+      setDoc,
+      onSnapshot
+    };
+    window.__CLOUD_SDK__ = sdk;
+    if (typeof window.onCloudSdkLoaded === 'function') {
+      window.onCloudSdkLoaded(sdk);
+    }
   </script>
 </body>
 </html>
