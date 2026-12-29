@@ -1816,7 +1816,7 @@
     const CLOUD_STORE_CODE_STORAGE = 'snackpoint_cloud_store_code_v1';
     const CLOUD_ENABLED_STORAGE = 'snackpoint_cloud_enabled_v1';
     const DEVICE_ID_STORAGE = 'snackpoint_device_id_v1';
-    const AI_TIMEOUT_MS = 5000;
+    const AI_TIMEOUT_MS = 7000;
     const MAX_TRANSACTIONS = 30;
     const ADMIN_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 
@@ -1902,9 +1902,9 @@
     let readonlyGrade = '초1';
     let checkoutGrade = '초1';
     let adminGrade = '초1';
-    let studentSortOrder = 'none'; // 'none' | 'asc' | 'desc'
-    let deductionLogSort = 'date-desc'; // 'date-desc' | 'date-asc' | 'name-asc'
-    let deductionLogGrade = 'ALL'; // 'ALL' | '초1'...'고3'
+    let studentSortOrder = 'none';
+    let deductionLogSort = 'date-desc';
+    let deductionLogGrade = 'ALL';
     let deductingStudentId = null;
     let editingLogId = null;
     let selectedHistoryTxId = null;
@@ -1919,6 +1919,7 @@
     let pinBuffer = '';
     let pinFirstEntry = '';
     let pinSetupStep = 0;
+    let pendingRegisterSnackName = '';
 
     let editingSnackId = null;
     let selectedSnackEmoji = '🍪';
@@ -2016,6 +2017,7 @@
 
     function updateApiBanner() {
       const banner = document.getElementById('api-key-banner');
+      if (!banner) return;
       if (!getApiKey()) {
         banner.classList.remove('hidden');
       } else {
@@ -2196,6 +2198,7 @@
     async function startCamera() {
       const video = document.getElementById('camera-video');
       const placeholder = document.getElementById('camera-placeholder');
+      if (!video || !placeholder) return false;
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         video.classList.add('hidden');
         placeholder.classList.remove('hidden');
@@ -2218,7 +2221,6 @@
             audio: false
           });
         } catch (_) {
-          // 고해상도 옵션을 지원하지 않는 기기용 기본 폴백
           stream = await navigator.mediaDevices.getUserMedia({
             video: { facingMode: { ideal: 'environment' } },
             audio: false
@@ -2230,7 +2232,7 @@
         video.classList.remove('hidden');
         placeholder.classList.add('hidden');
         return true;
-      } catch (err) {
+      } catch (_) {
         video.classList.add('hidden');
         placeholder.classList.remove('hidden');
         return false;
@@ -2239,6 +2241,7 @@
 
     function ensureCameraActive() {
       const video = document.getElementById('camera-video');
+      if (!video) return;
       const hasLiveTrack = cameraStream && cameraStream.getVideoTracks().some(t => t.readyState === 'live' && t.enabled);
       if (!hasLiveTrack || video.paused || video.readyState < 2) {
         startCamera();
@@ -2247,12 +2250,15 @@
 
     async function resetCamera() {
       const btn = document.getElementById('camera-reset-btn');
-      btn.classList.remove('spinning');
-      void btn.offsetWidth;
-      btn.classList.add('spinning');
+      if (btn) {
+        btn.classList.remove('spinning');
+        void btn.offsetWidth;
+        btn.classList.add('spinning');
+      }
 
       isRecognizing = false;
-      document.getElementById('ai-loading-overlay').classList.add('hidden');
+      const overlay = document.getElementById('ai-loading-overlay');
+      if (overlay) overlay.classList.add('hidden');
       clearCapturePreview();
       hideUnregisteredBanner();
 
@@ -2261,7 +2267,7 @@
         cameraStream = null;
       }
       const video = document.getElementById('camera-video');
-      video.srcObject = null;
+      if (video) video.srcObject = null;
 
       const ok = await startCamera();
       showToast(ok ? '카메라를 다시 시작했습니다.' : '카메라를 연결할 수 없습니다.');
@@ -2269,6 +2275,7 @@
 
     function clearCapturePreview() {
       const preview = document.getElementById('captured-preview');
+      if (!preview) return;
       preview.src = '';
       preview.classList.add('hidden');
     }
@@ -2280,8 +2287,9 @@
       const banner = document.getElementById('unregistered-banner');
       const titleEl = document.getElementById('unregistered-title');
       const actionWrap = document.getElementById('unregistered-action-wrap');
-      lastUnknownSnack = allowRegister ? { name: unknownName } : null;
+      if (!banner || !titleEl || !actionWrap) return;
 
+      lastUnknownSnack = allowRegister ? { name: unknownName } : null;
       titleEl.textContent = titleText;
       actionWrap.classList.toggle('hidden', !allowRegister);
       banner.style.transform = '';
@@ -2364,7 +2372,6 @@
         const dispH = vfRect.height;
 
         if (dispW > 0 && dispH > 0 && boxRect.width > 0 && boxRect.height > 0) {
-          // object-fit: cover 비율 및 여백 계산
           const coverScale = Math.max(dispW / vidW, dispH / vidH);
           const renderedW = vidW * coverScale;
           const renderedH = vidH * coverScale;
@@ -2397,8 +2404,8 @@
         }
       }
 
-      // 인식률은 유지하면서 업로드·AI 분석 속도를 높이기 위해 480px · 품질 0.72로 경량화
-      const maxDim = 480;
+      // 포장지 앞·뒷면의 작은 제품명 글자까지 선명하게 읽히도록 640px · 품질 0.78 적용
+      const maxDim = 640;
       const scale = Math.min(1, maxDim / Math.max(sw, sh));
       canvas.width = Math.max(1, Math.round(sw * scale));
       canvas.height = Math.max(1, Math.round(sh * scale));
@@ -2406,7 +2413,7 @@
       // AI가 글자를 정확히 읽도록 원본(비반전) 중앙 크롭 이미지를 추출
       ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
 
-      const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.72);
+      const croppedDataUrl = canvas.toDataURL('image/jpeg', 0.78);
       return croppedDataUrl.split(',')[1];
     }
 
@@ -2414,15 +2421,17 @@
       if (isRecognizing) return;
 
       const vf = document.getElementById('viewfinder');
-      vf.classList.add('pressing');
-      setTimeout(() => vf.classList.remove('pressing'), 150);
+      if (vf) {
+        vf.classList.add('pressing');
+        setTimeout(() => vf.classList.remove('pressing'), 150);
+      }
 
       const video = document.getElementById('camera-video');
-      if (cameraStream && video.videoWidth > 0 && video.videoHeight > 0) {
+      if (cameraStream && video && video.videoWidth > 0 && video.videoHeight > 0) {
         const canvas = document.getElementById('capture-canvas');
         const ctx = canvas.getContext('2d');
 
-        // 1) 화면 정지 미리보기용 전체 프레임 캡처 (화면이 갑자기 확대되어 보이지 않도록 유지)
+        // 1) 화면 정지 미리보기용 전체 프레임 캡처
         const previewScale = Math.min(1, 540 / Math.max(video.videoWidth, video.videoHeight));
         canvas.width = Math.round(video.videoWidth * previewScale);
         canvas.height = Math.round(video.videoHeight * previewScale);
@@ -2444,7 +2453,7 @@
       event.target.value = '';
       if (!file) return;
 
-      resizeImageFile(file, 480, (dataUrl, base64, mimeType) => {
+      resizeImageFile(file, 640, (dataUrl, base64, mimeType) => {
         const preview = document.getElementById('captured-preview');
         preview.src = dataUrl;
         preview.classList.remove('hidden');
@@ -2463,7 +2472,7 @@
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
           callback(dataUrl, dataUrl.split(',')[1], 'image/jpeg');
         };
         img.src = e.target.result;
@@ -2472,7 +2481,107 @@
     }
 
     /* ==========================================================================
-       Gemini Vision API 호출 (최신 모델 자동 탐색 + 404 자동 복구 + 5초 타임아웃)
+       이름 우선 고속 매칭 유틸리티 (띄어쓰기·제조사명·용량 표기 차이로 인한 오탐 방지)
+       ========================================================================== */
+    const SNACK_BRAND_PREFIXES = [
+      'spc삼립', 'spc', '삼립', '샤니',
+      '농심켈로그', '농심', '오리온제과', '오리온',
+      '롯데웰푸드', '롯데제과', '롯데칠성', '롯데',
+      '크라운해태', '해태제과', '해태', '크라운제과', '크라운',
+      '오뚜기', '청우식품', '청우', '빙그레', '동원f&b', '동원',
+      '팔도', '동아오츠카', '동아', '웅진식품', '웅진',
+      '매일유업', '매일', '서울우유', '남양유업', '남양',
+      'cj제일제당', 'cj', '제일제당', '삼양식품', '삼양',
+      '코스모스', '노브랜드', '피코크', '기린'
+    ];
+
+    const GENERIC_NON_SNACK_NAMES = new Set([
+      '과자', '간식', '음료', '식품', '포장지', '봉지', '미등록간식',
+      '미등록', '없음', '알수없음', '확인불가', 'unknown', 'none', 'null'
+    ]);
+
+    function normalizeSnackText(str) {
+      return String(str || '')
+        .toLowerCase()
+        .replace(/[\s\-_()[\]{}·.,!?\/'"\x60~+:;]+/g, '');
+    }
+
+    function stripSnackCore(rawStr) {
+      const withoutParens = String(rawStr || '')
+        .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ')
+        .replace(/\d+(?:\.\d+)?\s*(?:kg|g|ml|l|kcal|개입?|봉지?|팩|입)/gi, ' ');
+      let norm = normalizeSnackText(withoutParens);
+      if (!norm) norm = normalizeSnackText(rawStr);
+      let result = norm;
+      for (const brand of SNACK_BRAND_PREFIXES) {
+        result = result.replace(new RegExp(brand, 'g'), '');
+      }
+      return result.length >= 2 ? result : norm;
+    }
+
+    function findSnackByNamePriority(detectedName, snackList) {
+      if (!detectedName || !Array.isArray(snackList) || !snackList.length) return null;
+
+      const normDetected = normalizeSnackText(detectedName);
+      if (!normDetected || normDetected.length < 2 || GENERIC_NON_SNACK_NAMES.has(normDetected)) {
+        return null;
+      }
+      const coreDetected = stripSnackCore(detectedName);
+      if (!coreDetected || GENERIC_NON_SNACK_NAMES.has(coreDetected)) {
+        return null;
+      }
+
+      // 1순위: 공백·기호 제거 후 제품명 완전 일치
+      const exactMatch = snackList.find(s => normalizeSnackText(s.name) === normDetected);
+      if (exactMatch) return exactMatch;
+
+      // 2순위: 제조사명·괄호·용량 제외 후 핵심 제품명 완전 일치
+      const coreExactMatches = snackList.filter(s => {
+        const coreItem = stripSnackCore(s.name);
+        return coreItem.length >= 2 && coreItem === coreDetected;
+      });
+      if (coreExactMatches.length === 1) return coreExactMatches[0];
+
+      // 3순위: 등록된 키워드(쉼표 구분 별칭) 중 정확히 일치하는 항목이 유일할 때
+      const keywordExactMatches = snackList.filter(s => {
+        const aliases = String(s.keywords || '')
+          .split(',')
+          .map(k => k.trim())
+          .filter(k => k.length >= 2);
+        return aliases.some(a => normalizeSnackText(a) === normDetected || stripSnackCore(a) === coreDetected);
+      });
+      if (keywordExactMatches.length === 1) return keywordExactMatches[0];
+
+      // 4순위: 핵심 제품명 포함 일치 (단일 후보이거나 압도적 일치율일 때만 확정)
+      const includedCandidates = [];
+      for (const s of snackList) {
+        const coreItem = stripSnackCore(s.name);
+        if (coreItem.length < 2) continue;
+        if (coreDetected.includes(coreItem) || coreItem.includes(coreDetected)) {
+          const minLen = Math.min(coreItem.length, coreDetected.length);
+          const maxLen = Math.max(coreItem.length, coreDetected.length);
+          const ratio = minLen / maxLen;
+          if (minLen <= 2 && ratio < 0.6) continue;
+          includedCandidates.push({ snack: s, ratio, minLen });
+        }
+      }
+
+      if (includedCandidates.length === 1) {
+        return includedCandidates[0].snack;
+      }
+
+      if (includedCandidates.length > 1) {
+        includedCandidates.sort((a, b) => b.ratio - a.ratio || b.minLen - a.minLen);
+        if (includedCandidates[0].ratio >= 0.72 && (includedCandidates[0].ratio - includedCandidates[1].ratio) >= 0.15) {
+          return includedCandidates[0].snack;
+        }
+      }
+
+      return null;
+    }
+
+    /* ==========================================================================
+       Gemini Vision API 호출 (최신 모델 자동 탐색 + 404 자동 복구 + 7초 타임아웃)
        ========================================================================== */
     function extractJsonFromText(apiJson) {
       const parts = apiJson?.candidates?.[0]?.content?.parts || [];
@@ -2481,7 +2590,8 @@
         throw new Error('AI 응답이 비어 있습니다.');
       }
       let raw = textPart.text.trim();
-      const fenceMatch = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);
+      const fenceRegex = new RegExp('\\x60{3}(?:json)?\\s*([\\s\\S]*?)\\x60{3}', 'i');
+      const fenceMatch = raw.match(fenceRegex);
       if (fenceMatch) raw = fenceMatch[1].trim();
       const start = raw.indexOf('{');
       const end = raw.lastIndexOf('}');
@@ -2595,7 +2705,6 @@
         }
       }
 
-      // 404 발생 시 현재 API 키에서 사용 가능한 최신 Flash 모델 동적 조회
       if (saw404 && !(signal && signal.aborted)) {
         const discovered = await discoverFlashModels(apiKey, signal);
         for (const modelName of discovered) {
@@ -2629,6 +2738,13 @@
         return;
       }
 
+      if (!Array.isArray(state.snacks) || !state.snacks.length) {
+        clearCapturePreview();
+        ensureCameraActive();
+        showUnregisteredBanner('⚠️ 등록된 간식이 없습니다. 관리자 모드에서 간식을 먼저 등록해 주세요.', true, '');
+        return;
+      }
+
       isRecognizing = true;
       hideUnregisteredBanner();
       document.getElementById('ai-loading-overlay').classList.remove('hidden');
@@ -2636,16 +2752,20 @@
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), AI_TIMEOUT_MS);
 
-      // 입력 토큰을 줄이기 위해 간식 목록을 간결한 파이프(|) 형식으로 전달
-      const snackCatalog = state.snacks.map(s =>
-        `${s.id}|${s.name}|${s.keywords || ''}`
+      // 긴 타임스탬프 ID 대신 1, 2, 3... 짧은 번호를 전달해 AI ID 복사 오타 방지 및 응답 가속화
+      const snackCatalog = state.snacks.map((s, idx) =>
+        `${idx + 1}|${s.name}|${s.keywords || ''}`
       ).join('\n');
 
-      // 응답 속도를 높이기 위해 프롬프트와 JSON 출력 키를 최소화
-      const prompt = `한국 매점 과자 판별기. 사람·얼굴·손·옷(영문 로고 포함)·배경은 무시하고 중앙 전경의 과자 봉지 1개만 보고 목록(ID|이름|키워드)에서 일치 항목을 찾으세요. 과자가 없으면 m:false.
+      // 1순위(이름 최우선) -> 2순위(색상·모양·키워드 보조) 고속 판별 프롬프트
+      const prompt = `한국 매점 과자 초고속 판별기. 사람·얼굴·손·옷(영문 로고 포함)·배경은 무시하고 중앙 전경의 과자/음료 1개만 보고 [목록](번호|이름|키워드)에서 찾으세요.
+[판별 우선순위]
+1순위(이름 최우선): 포장지 앞·뒷면·측면 어디든 제품명·브랜드 글자가 읽히고 [목록]의 상품과 같은 제품이면(띄어쓰기·제조사 표기 유무 무관) 즉시 m:true와 해당 목록 번호(no)로 확정.
+2순위(색상·모양 보조): 글자가 가려지거나 반사돼 안 보일 때만 포장지 색상·그림·봉지/상자/캔 형태·키워드로 가장 일치하는 번호(no) 판정.
+3순위(미등록): 1·2순위 모두 [목록]에 없는 제품이거나 과자가 없을 때만 m:false, no:null.
 [목록]
 ${snackCatalog}
-JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
+JSON만 출력: {"m":true/false,"no":번호또는null,"n":"포장지에서읽은한국어과자명"}`;
 
       try {
         const res = await callGeminiAPI(apiKey, {
@@ -2666,20 +2786,35 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
         clearTimeout(timeoutId);
 
         const isMatched = Boolean(res && (res.m === true || res.matched === true));
-        const matchedId = res ? (res.id || res.matchedSnackId || null) : null;
-        const detectedRaw = res ? (res.n || res.detectedName || '') : '';
+        const rawNo = res ? (res.no ?? res.idx ?? res.id ?? res.matchedSnackId ?? null) : null;
+        const detectedRaw = res ? String(res.n || res.detectedName || '').trim() : '';
 
-        if (isMatched && matchedId) {
-          const found = state.snacks.find(s => s.id === matchedId);
-          if (found) {
-            cart = [{ snackId: found.id, name: found.name, price: found.price, emoji: found.emoji || '🍪', qty: 1 }];
-            openCheckoutScreen();
-            return;
+        // 1순위: 포장지에서 읽은 이름(n)이 등록 목록과 일치하면 AI의 m 여부와 무관하게 즉시 확정
+        let found = findSnackByNamePriority(detectedRaw, state.snacks);
+
+        // 2순위: 이름 단독 확정이 안 되었거나 글자가 안 보인 경우, AI가 판별한 목록 번호(no) 적용 (색상·모양 포함)
+        if (!found && isMatched && rawNo !== null && rawNo !== '') {
+          const numNo = Number(rawNo);
+          if (Number.isInteger(numNo) && numNo >= 1 && numNo <= state.snacks.length) {
+            found = state.snacks[numNo - 1];
+          } else {
+            found = state.snacks.find(s => String(s.id) === String(rawNo)) || null;
           }
         }
 
+        // 3순위: AI가 번호 칸(no)에 과자 이름을 직접 써서 보낸 경우 이름 대조
+        if (!found && typeof rawNo === 'string' && rawNo.trim() && isNaN(Number(rawNo))) {
+          found = findSnackByNamePriority(rawNo, state.snacks);
+        }
+
+        if (found) {
+          cart = [{ snackId: found.id, name: found.name, price: found.price, emoji: found.emoji || '🍪', qty: 1 }];
+          openCheckoutScreen();
+          return;
+        }
+
         // 미등록 간식 안내 후 실시간 카메라로 복귀
-        const detectedName = detectedRaw ? String(detectedRaw) : '미등록 간식';
+        const detectedName = detectedRaw || '미등록 간식';
         clearCapturePreview();
         ensureCameraActive();
         showUnregisteredBanner(`⚠️ 등록되지 않은 간식입니다 (${detectedName})`, true, detectedName);
@@ -2691,6 +2826,9 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
         if (err && err.name === 'AbortError') {
           showUnregisteredBanner('다시 찍어주세요.', false);
           showToast('다시 찍어주세요.');
+        } else if (err && err.status === 429) {
+          showUnregisteredBanner('⏳ AI 요청이 잠시 몰렸습니다. 5초 후 다시 찍어주세요.', false);
+          showToast('5초 후 다시 시도해 주세요.');
         } else {
           const msg = String(err?.message || '알 수 없는 오류');
           showUnregisteredBanner(`⚠️ AI 인식 오류 (${msg}) · 관리자 설정에서 연결 테스트를 실행해 주세요.`, false);
@@ -2935,6 +3073,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
 
     function renderHistoryView() {
       const box = document.getElementById('history-list');
+      if (!box) return;
       if (!state.transactions.length) {
         box.innerHTML = `<div class="card" style="text-align:center; color:var(--muted); padding:32px 14px;">아직 결제 내역이 없습니다.</div>`;
         return;
@@ -3006,8 +3145,6 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
     /* ==========================================================================
        PIN 모달
        ========================================================================== */
-    let pendingRegisterSnackName = '';
-
     function openPinModal(target, extraName = '') {
       pinTarget = target;
       pendingRegisterSnackName = extraName;
@@ -3132,6 +3269,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
 
     function renderAdminSnacks() {
       const box = document.getElementById('admin-snack-list');
+      if (!box) return;
       box.innerHTML = state.snacks.map(sn => `
         <div class="list-row">
           <div style="display:flex; align-items:center; gap:10px; min-width:0;">
@@ -3162,11 +3300,13 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
     }
 
     function closeSnackModal() {
-      document.getElementById('snack-modal').classList.add('hidden');
+      const modal = document.getElementById('snack-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function renderSnackEmojiGrid() {
       const grid = document.getElementById('snack-emoji-grid');
+      if (!grid) return;
       grid.innerHTML = EMOJIS.map(em => `
         <button type="button" class="emoji-btn ${em === selectedSnackEmoji ? 'active' : ''}" onclick="selectSnackEmoji('${em}')">${em}</button>
       `).join('');
@@ -3254,7 +3394,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
           if (res?.name) document.getElementById('snack-name-input').value = res.name;
           if (res?.keywords) document.getElementById('snack-keywords-input').value = res.keywords;
           showToast('과자 이름이 자동 입력되었습니다.');
-        } catch (err) {
+        } catch (_) {
           showToast('AI 자동 입력에 실패했습니다. 직접 입력해 주세요.');
         } finally {
           btn.textContent = '📸 사진으로 과자 이름 자동 입력 (AI)';
@@ -3267,6 +3407,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
        ========================================================================== */
     function renderAdminStudents() {
       const box = document.getElementById('admin-student-list');
+      if (!box) return;
       const list = state.students.filter(s => s.grade === adminGrade);
       const countEl = document.getElementById('admin-student-count');
       if (countEl) countEl.textContent = `${adminGrade} · 총 ${list.length}명`;
@@ -3344,7 +3485,8 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
 
     function closeDeductReasonModal() {
       deductingStudentId = null;
-      document.getElementById('deduct-reason-modal').classList.add('hidden');
+      const modal = document.getElementById('deduct-reason-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function applyDeductReason(reason, amount) {
@@ -3382,7 +3524,8 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
     }
 
     function closeStudentManageModal() {
-      document.getElementById('student-manage-modal').classList.add('hidden');
+      const modal = document.getElementById('student-manage-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function setDeductionLogGrade(grade) {
@@ -3410,6 +3553,8 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
     function renderDeductionLogs() {
       const listEl = document.getElementById('student-manage-list');
       const countEl = document.getElementById('student-manage-count');
+      if (!listEl) return;
+
       const allLogs = Array.isArray(state.deductionLogs) ? [...state.deductionLogs] : [];
       const filtered = deductionLogGrade === 'ALL'
         ? allLogs
@@ -3431,7 +3576,6 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
           if (dateA !== dateB) return dateA.localeCompare(dateB);
           return (a.timestamp || 0) - (b.timestamp || 0);
         }
-        // 학년별 가나다순
         const gA = GRADES.indexOf(a.grade);
         const gB = GRADES.indexOf(b.grade);
         if (gA !== gB) return (gA === -1 ? 99 : gA) - (gB === -1 ? 99 : gB);
@@ -3477,7 +3621,8 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
 
     function closeEditLogDateModal() {
       editingLogId = null;
-      document.getElementById('edit-log-date-modal').classList.add('hidden');
+      const modal = document.getElementById('edit-log-date-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function saveEditedLogDate() {
@@ -3596,7 +3741,8 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
 
     function closeConfirmModal() {
       pendingConfirmAction = null;
-      document.getElementById('confirm-modal').classList.add('hidden');
+      const modal = document.getElementById('confirm-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function executeConfirmAction() {
@@ -3615,14 +3761,14 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
       sel.innerHTML = GRADES.map(g => `<option value="${g}">${g}</option>`).join('');
       sel.value = existing ? existing.grade : adminGrade;
 
-      // 신규 학생 추가 시 기본 포인트 0P, 기본 쿠폰 0장
       document.getElementById('student-points-input').value = existing ? existing.points : 0;
       document.getElementById('student-coupons-input').value = existing ? Math.max(0, parseInt(existing.coupons, 10) || 0) : 0;
       document.getElementById('student-modal').classList.remove('hidden');
     }
 
     function closeStudentModal() {
-      document.getElementById('student-modal').classList.add('hidden');
+      const modal = document.getElementById('student-modal');
+      if (modal) modal.classList.add('hidden');
     }
 
     function saveStudentModal() {
@@ -3694,6 +3840,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
 
     function showApiTestResult(type, message) {
       const box = document.getElementById('api-test-result');
+      if (!box) return;
       box.className = `api-test-box ${type}`;
       box.textContent = message;
       box.classList.remove('hidden');
@@ -3912,6 +4059,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
        ========================================================================== */
     function adjustNumberInput(inputId, delta, minVal) {
       const el = document.getElementById(inputId);
+      if (!el) return;
       const cur = parseInt(el.value, 10);
       el.value = Math.max(minVal, (isNaN(cur) ? minVal : cur) + delta);
     }
@@ -3919,6 +4067,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
     let toastTimer = null;
     function showToast(msg) {
       const el = document.getElementById('toast');
+      if (!el) return;
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
@@ -3945,20 +4094,29 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
     let cloudUnsubscribe = null;
     let cloudConnected = false;
     let cloudConnecting = false;
+    let cloudUsingBuiltIn = false;
     let cloudAppSeq = 0;
     let cloudPushTimer = null;
     let lastRemoteUpdatedAt = 0;
     let lastHandledCmdId = null;
     let cloudBootInitialized = false;
     let cloudStatusMessage = '⚪ 로컬 모드 (연결 전)';
-    let cloudStatusType = 'offline'; // 'offline' | 'online' | 'error'
+    let cloudStatusType = 'offline';
 
     function hasBuiltInCloudEnv() {
       return typeof __firebase_config !== 'undefined' && !!__firebase_config;
     }
 
     function getCloudAppId() {
-      return typeof __app_id !== 'undefined' && __app_id ? String(__app_id) : 'bpm-market-default';
+      // 외부 Firebase 설정(직접 입력한 JSON) 사용 시 보안 규칙 및 APK/웹과 동일한 고정 경로 사용
+      if (!cloudUsingBuiltIn) {
+        return 'bpm-market-default';
+      }
+      // 내장 환경 경로에 슬래시(/)가 포함되면 Firestore 세그먼트 오류가 나므로 안전 치환
+      if (typeof __app_id !== 'undefined' && __app_id) {
+        return String(__app_id).replace(/\//g, '_');
+      }
+      return 'bpm-market-default';
     }
 
     function sanitizeStoreCode(raw) {
@@ -4109,6 +4267,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
       cloudUser = null;
       cloudConnected = false;
       cloudConnecting = false;
+      cloudUsingBuiltIn = false;
       lastHandledCmdId = null;
 
       if (prevApp && cloudSdk && typeof cloudSdk.deleteApp === 'function') {
@@ -4147,6 +4306,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
       }
 
       await disconnectCloudSync(false);
+      cloudUsingBuiltIn = Boolean(resolved.isBuiltIn);
       cloudConnecting = true;
       cloudStatusType = 'offline';
       cloudStatusMessage = '⏳ 클라우드 서버에 연결하는 중...';
@@ -4158,7 +4318,6 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
         cloudAuth = cloudSdk.getAuth(cloudApp);
         cloudDb = cloudSdk.getFirestore(cloudApp);
 
-        // 규칙 3: 쿼리·구독 전 인증을 반드시 먼저 완료
         if (resolved.isBuiltIn && typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
           await cloudSdk.signInWithCustomToken(cloudAuth, __initial_auth_token);
         } else {
@@ -4186,7 +4345,6 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
             updateCloudStatusUI();
 
             if (!snap.exists()) {
-              // 클라우드가 비어 있으면 현재 기기의 로컬 데이터를 최초 업로드
               isFirstSnapshot = false;
               pushStateToCloud(true);
               return;
@@ -4296,7 +4454,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
         lastRemoteUpdatedAt = 0;
         applyRemoteSnapshot(snap.data(), true, true);
         showToast('클라우드 최신 데이터를 불러왔습니다.');
-      } catch (err) {
+      } catch (_) {
         showToast('클라우드 불러오기에 실패했습니다.');
       }
     }
@@ -4326,7 +4484,7 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
         } else if (action === 'go-scan') {
           showToast('📡 키오스크에 [초기화면 복귀] 명령을 보냈습니다.');
         }
-      } catch (err) {
+      } catch (_) {
         showToast('원격 명령 전송에 실패했습니다.');
       }
     }
@@ -4335,7 +4493,6 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
       if (!remote || typeof remote !== 'object') return;
       const myDeviceId = getDeviceId();
 
-      // 1) 원격 제어 명령 처리 (최초 접속 시 과거 명령은 무시)
       if (remote.remoteCmd && remote.remoteCmd.id) {
         if (isInitial && !lastHandledCmdId) {
           lastHandledCmdId = remote.remoteCmd.id;
@@ -4348,7 +4505,6 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
         }
       }
 
-      // 2) 내가 방금 보낸 업데이트 에코는 중복 적용하지 않음
       const remoteUpdatedAt = Number(remote.updatedAt) || 0;
       if (!forceApply) {
         if (remote.updatedBy === myDeviceId && !isInitial) return;
@@ -4367,9 +4523,8 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
               deductionLogs: Array.isArray(parsed.deductionLogs) ? parsed.deductionLogs : []
             };
             lastRemoteUpdatedAt = remoteUpdatedAt || Date.now();
-            saveState(true); // 로컬 저장만 수행 (재전송 방지)
+            saveState(true);
 
-            // 노트북에서 입력한 Gemini API 키도 자동 동기화
             if (typeof remote.apiKey === 'string' && remote.apiKey.trim()) {
               safeStorageSet(API_KEY_STORAGE, remote.apiKey.trim());
               const apiInput = document.getElementById('api-key-input');
@@ -4440,7 +4595,6 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
       cloudSdk = sdk;
       cloudBootInitialized = true;
 
-      // 내장 클라우드 환경이거나 사용자가 기존에 연결을 켜둔 경우 자동 연결
       const enabledPref = safeStorageGet(CLOUD_ENABLED_STORAGE);
       const shouldAutoConnect = enabledPref === '1' || (enabledPref !== '0' && hasBuiltInCloudEnv());
       if (shouldAutoConnect) {
@@ -4451,43 +4605,62 @@ JSON만 출력: {"m":true/false,"id":"ID또는null","n":"한국어과자명"}`;
     };
 
     /* ==========================================================================
-       초기 부팅
+       초기 부팅 (DOM 준비 여부와 무관하게 안전 실행)
        ========================================================================== */
-    window.addEventListener('DOMContentLoaded', () => {
-      updateApiBanner();
-      setupAlertBannerSwipe();
-      setupAdminIdleWatcher();
-      syncCloudSettingsInputs();
-      updateCloudStatusUI();
-      startCamera();
-      if (window.__CLOUD_SDK__) {
-        window.onCloudSdkLoaded(window.__CLOUD_SDK__);
-      }
-    });
+    let appBooted = false;
+    function bootApp() {
+      if (appBooted) return;
+      appBooted = true;
+      try {
+        updateApiBanner();
+        setupAlertBannerSwipe();
+        setupAdminIdleWatcher();
+        syncCloudSettingsInputs();
+        updateCloudStatusUI();
+        startCamera();
+        if (window.__CLOUD_SDK__) {
+          window.onCloudSdkLoaded(window.__CLOUD_SDK__);
+        }
+      } catch (_) {}
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootApp);
+    } else {
+      bootApp();
+    }
   </script>
 
-  <!-- 실시간 클라우드 동기화 모듈 로더 (오프라인 시에도 앱 본체는 정상 작동) -->
+  <!-- 실시간 클라우드 동기화 모듈 로더 (오프라인·샌드박스 환경에서도 앱 본체 정상 작동) -->
   <script type="module">
-    import { initializeApp, deleteApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+    (async () => {
+      try {
+        const [{ initializeApp, deleteApp }, { getAuth, signInAnonymously, signInWithCustomToken }, { getFirestore, doc, getDoc, setDoc, onSnapshot }] = await Promise.all([
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js"),
+          import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
+        ]);
 
-    const sdk = {
-      initializeApp,
-      deleteApp,
-      getAuth,
-      signInAnonymously,
-      signInWithCustomToken,
-      getFirestore,
-      doc,
-      getDoc,
-      setDoc,
-      onSnapshot
-    };
-    window.__CLOUD_SDK__ = sdk;
-    if (typeof window.onCloudSdkLoaded === 'function') {
-      window.onCloudSdkLoaded(sdk);
-    }
+        const sdk = {
+          initializeApp,
+          deleteApp,
+          getAuth,
+          signInAnonymously,
+          signInWithCustomToken,
+          getFirestore,
+          doc,
+          getDoc,
+          setDoc,
+          onSnapshot
+        };
+        window.__CLOUD_SDK__ = sdk;
+        if (typeof window.onCloudSdkLoaded === 'function') {
+          window.onCloudSdkLoaded(sdk);
+        }
+      } catch (_) {
+        // 오프라인 또는 CDN 차단 환경에서도 로컬 모드로 정상 동작
+      }
+    })();
   </script>
 </body>
 </html>
